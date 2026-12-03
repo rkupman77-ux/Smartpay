@@ -17,20 +17,46 @@ body{font-family:system-ui;margin:0;background:#f5f7fb;color:#172033}header{back
 <header><b id="siteName">RAJA GAME</b><span id="status" style="float:right"></span></header>
 <main>
 <section id="auth" class="card">
-<h2>Email OTP Login</h2>
 
-<input id="email" type="email" placeholder="Enter your email">
+<h2>RAJA GAME Register</h2>
 
-<button onclick="sendOtp()">Send OTP</button>
+<input id="phone" type="tel"
+placeholder="Enter mobile number"
+maxlength="10">
 
-<input id="otp" type="text" inputmode="numeric"
-placeholder="Enter 6-digit OTP" maxlength="6"
+<input id="password" type="password"
+placeholder="Create password">
+
+<button onclick="registerWithOtp()">
+Register & Get OTP
+</button>
+
+<input id="otp" type="text"
+placeholder="Enter 6 digit OTP"
+maxlength="6" style="display:none">
+
+<button id="verifyBtn"
+onclick="verifyRegisterOtp()"
 style="display:none">
+Verify OTP
+</button>
 
-<button id="verifyBtn" onclick="verifyOTP()"
-style="display:none">Verify OTP</button>
+<p id="authMsg"></p>
 
-<p id="authMsg" class="muted"></p>
+<hr>
+
+<h2>Login</h2>
+
+<input id="loginPhone" type="tel"
+placeholder="Mobile number">
+
+<input id="loginPassword" type="password"
+placeholder="Password">
+
+<button onclick="loginWithPassword()">
+Login
+</button>
+
 </section>
 
 <section id="app" class="hidden">
