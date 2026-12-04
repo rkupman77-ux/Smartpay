@@ -34,6 +34,9 @@ const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 
 const PORT = process.env.PORT || 3000;
 
+// Admin can pause new Wingo bets. Round outcomes remain automatically generated.
+let wingoBettingLocked = false;
+
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');
   return `${salt}:${hash}`;
@@ -327,10 +330,6 @@ app.post('/api/points/request', auth, async (req, res) => {
   if (!Number.isSafeInteger(points) || points < 1 || points > 1000000) {
     return res.status(400).json({ error: 'Invalid points amount' });
   }
-  if (utr && !/^[A-Za-z0-9-]{6,40}$/.test(utr)) {
-    return res.status(400).json({ error: 'Enter a valid UTR/reference number' });
-  }
-
   const note = utr
     ? 'UTR submitted for manual review: ' + utr
     : 'Points request submitted without UTR';
@@ -430,11 +429,30 @@ app.get('/api/wingo', auth, async (req, res) => {
 
   if (betsError) return res.status(400).json({ error: betsError.message });
 
-  res.json({ current, rounds, myBets: myBets || [] });
+  res.json({ current, rounds, myBets: myBets || [], bettingLocked: wingoBettingLocked });
+});
+
+app.get('/api/wingo/history', auth, async (req, res) => {
+  const { data, error } = await db
+    .from('wingo_bets')
+    .select('id,period,bet_type,selection,amount,status,payout,created_at')
+    .eq('user_id', req.user.id)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({ bets: data || [] });
+});
+
+app.post('/api/admin/wingo/lock', auth, adminOnly, (req, res) => {
+  wingoBettingLocked = !wingoBettingLocked;
+  res.json({ ok: true, bettingLocked: wingoBettingLocked });
 });
 
 /* PLACE WINGO POINTS BET */
 app.post('/api/wingo/bets', auth, async (req, res) => {
+  if (wingoBettingLocked) {
+    return res.status(423).json({ error: 'Wingo bets are currently locked by admin' });
+  }
   const period = String(req.body.period || '');
   const betType = String(req.body.betType || '');
   const selection = req.body.selection;
