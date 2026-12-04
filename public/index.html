@@ -125,13 +125,13 @@ label{font-size:12px;color:#c7c7d1}
 
 <header>
  <div class="logo">RAJA <b>GAME</b></div>
- <div class="pill" id="headerUid">Practice Game</div>
+ <div class="pill" id="headerUid">RAJA MEMBER</div>
 </header>
 
 <section id="authView" class="auth">
  <div class="card">
   <h2>Welcome to RAJA GAME</h2>
-  <p class="small">Play with non-cash practice points.</p>
+  <p class="small">Play with non-cash points.</p>
 
   <label>Mobile Number</label>
   <input id="phone" inputmode="numeric" maxlength="15" placeholder="Enter mobile number">
@@ -144,7 +144,7 @@ label{font-size:12px;color:#c7c7d1}
    <button class="secondary wide" onclick="register()">Create Account</button>
   </div>
 
-  <p class="small">Practice points have no cash value and cannot be redeemed.</p>
+  <p class="small">In-app points have no cash value.</p>
  </div>
 </section>
 
@@ -153,7 +153,7 @@ label{font-size:12px;color:#c7c7d1}
 <!-- HOME -->
 <section id="home" class="page active">
  <div class="card balance">
-  <div class="small">TOTAL PRACTICE POINTS</div>
+  <div class="small">TOTAL POINTS</div>
   <div class="big" id="balance">0</div>
   <div class="row between">
    <span id="uidText">UID: —</span>
@@ -170,7 +170,7 @@ label{font-size:12px;color:#c7c7d1}
   <div class="card">
    <div class="small">NOTICE</div>
    <h3>📢 Notice</h3>
-   <p class="small">2,000 points notice threshold. Points are practice-only and have no cash value.</p>
+   <p class="small">2,000 points notice threshold. In-app points have no cash value.</p>
   </div>
  </div>
 
@@ -212,6 +212,26 @@ label{font-size:12px;color:#c7c7d1}
    <span class="small">🟢 Green</span>
    <span class="small">🟣 Violet</span>
   </div>
+  <div id="lockedResult" class="notice hidden" style="margin-top:12px"></div>
+ </div>
+
+ <div class="card" id="wingoBetCard">
+  <h3>Place Points Bet</h3>
+  <p class="small">Choose Red, Green, Violet or a number from 0 to 9.</p>
+  <div class="grid" id="wingoColorChoices">
+   <button class="secondary" onclick="chooseWingoBet('color','red')">🔴 Red</button>
+   <button class="secondary" onclick="chooseWingoBet('color','green')">🟢 Green</button>
+   <button class="secondary" onclick="chooseWingoBet('color','violet')">🟣 Violet</button>
+  </div>
+  <label style="display:block;margin-top:12px">Choose Number</label>
+  <div class="grid" id="wingoNumberChoices">
+   <button class="secondary" onclick="chooseWingoBet('number','0')">0</button><button class="secondary" onclick="chooseWingoBet('number','1')">1</button><button class="secondary" onclick="chooseWingoBet('number','2')">2</button><button class="secondary" onclick="chooseWingoBet('number','3')">3</button><button class="secondary" onclick="chooseWingoBet('number','4')">4</button><button class="secondary" onclick="chooseWingoBet('number','5')">5</button><button class="secondary" onclick="chooseWingoBet('number','6')">6</button><button class="secondary" onclick="chooseWingoBet('number','7')">7</button><button class="secondary" onclick="chooseWingoBet('number','8')">8</button><button class="secondary" onclick="chooseWingoBet('number','9')">9</button>
+  </div>
+  <p id="selectedWingoBet" class="small">No selection yet</p>
+  <label>Bet Amount (Points)</label>
+  <input id="wingoBetAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter points to bet">
+  <button class="wide" onclick="placeWingoBet()">Place Bet</button>
+  <div id="myWingoBets" class="small" style="margin-top:10px">Your bets will appear here.</div>
  </div>
 
  <div class="card">
@@ -248,7 +268,7 @@ label{font-size:12px;color:#c7c7d1}
    Round starting soon…
   </p>
   <button class="wide" id="aviatorBtn" onclick="aviatorAction()">
-   Start Practice Round
+   Start Round
   </button>
  </div>
 
@@ -270,7 +290,7 @@ label{font-size:12px;color:#c7c7d1}
  <h2>Deposit Points</h2>
 
  <div class="card">
-  <h3>Request Practice Points</h3>
+  <h3>Request Points</h3>
   <p class="small">
    Enter the points you want to request.
    No payment is required or implied.
@@ -295,7 +315,7 @@ label{font-size:12px;color:#c7c7d1}
   <input id="grantUid" placeholder="Enter user UID">
   <label>Points</label>
   <input id="grantAmount" type="number" min="1" placeholder="Points">
-  <button class="wide" onclick="grantPoints()">Grant Practice Points</button>
+  <button class="wide" onclick="grantPoints()">Grant Points</button>
  </div>
 </section>
 
@@ -306,7 +326,7 @@ label{font-size:12px;color:#c7c7d1}
   <h3>Withdrawal Option</h3>
   <p class="small">
    Withdrawal is displayed as an informational option only.
-   Practice points cannot be withdrawn, redeemed, or converted into money.
+   Points cannot be withdrawn, redeemed, or converted into money.
   </p>
   <button class="wide secondary" disabled>Withdrawal Unavailable</button>
  </div>
@@ -320,7 +340,7 @@ label{font-size:12px;color:#c7c7d1}
   <div class="history"><span>UID</span><b id="accountUid">—</b></div>
   <div class="history"><span>Mobile</span><b id="accountPhone">—</b></div>
   <div class="history"><span>Role</span><b id="accountRole">User</b></div>
-  <div class="history"><span>Practice Points</span><b id="accountPoints">0</b></div>
+  <div class="history"><span>Points</span><b id="accountPoints">0</b></div>
 
   <button class="wide secondary" onclick="loadTransactions()">Point History</button>
   <div id="transactions"></div>
@@ -357,6 +377,7 @@ let wingoTimer = null;
 let aviatorRunning = false;
 let aviatorInterval = null;
 let aviatorRounds = [];
+let selectedWingoBet = null;
 
 const api = async (path, method = 'GET', body = null) => {
  const response = await fetch('/api' + path, {
@@ -483,6 +504,32 @@ function showPage(id) {
  if (id === 'deposit' && me?.role === 'admin') loadRequests();
 }
 
+function chooseWingoBet(type, value) {
+ selectedWingoBet = { type, value: type === 'number' ? Number(value) : String(value) };
+ document.getElementById('selectedWingoBet').textContent =
+  'Selected: ' + (type === 'number' ? 'Number ' + value : String(value).toUpperCase());
+}
+
+async function placeWingoBet() {
+ try {
+  if (!selectedWingoBet) throw new Error('Choose Red, Green, Violet or a number first');
+  const amount = Math.floor(Number(document.getElementById('wingoBetAmount').value));
+  if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('Enter a valid points amount');
+  const data = await api('/wingo/bets', 'POST', {
+   period: document.getElementById('period').textContent,
+   betType: selectedWingoBet.type,
+   selection: selectedWingoBet.value,
+   amount
+  });
+  document.getElementById('wingoBetAmount').value = '';
+  await reloadMe();
+  toast('Bet placed · ' + amount + ' points deducted');
+  await refreshWingo();
+ } catch (error) {
+  toast(error.message);
+ }
+}
+
 function ballClass(number) {
  if ([0, 2, 4, 6, 8].includes(number)) {
   return number === 0 ? 'violet' : 'red';
@@ -498,6 +545,20 @@ async function refreshWingo() {
   if (!current) return;
 
   document.getElementById('period').textContent = current.period;
+  const lockedBox = document.getElementById('lockedResult');
+  if (current.adminSet && current.result !== null) {
+   lockedBox.textContent = 'Admin locked result: ' + current.result + ' (visible before the round ends)';
+   lockedBox.classList.remove('hidden');
+  } else {
+   lockedBox.classList.add('hidden');
+  }
+  const betCard = document.getElementById('wingoBetCard');
+  betCard.classList.toggle('hidden', current.completed || new Date(current.endsAt).getTime() <= Date.now());
+  document.getElementById('myWingoBets').innerHTML =
+   (data.myBets || []).map(b => '<div class="history"><span>' +
+    (b.bet_type === 'number' ? 'Number ' + b.selection : String(b.selection).toUpperCase()) +
+    ' · ' + b.amount + ' pts</span><b>' + (b.status === 'won' ? 'WON' : b.status === 'lost' ? 'LOST' : 'PENDING') +
+    '</b></div>').join('') || 'No bets in this period.';
 
   const drawTimer = () => {
    const left = Math.max(
@@ -509,6 +570,21 @@ async function refreshWingo() {
 
    document.getElementById('timer').textContent =
     '00:' + String(seconds).padStart(2, '0');
+   if (seconds <= 5 && seconds > 0 && window.lastWingoBeep !== seconds) {
+    window.lastWingoBeep = seconds;
+    try {
+     const Ctx = window.AudioContext || window.webkitAudioContext;
+     const ctx = new Ctx();
+     const osc = ctx.createOscillator();
+     const gain = ctx.createGain();
+     osc.frequency.value = seconds <= 3 ? 1050 : 760;
+     gain.gain.value = 0.12;
+     osc.connect(gain); gain.connect(ctx.destination);
+     osc.start(); osc.stop(ctx.currentTime + 0.16);
+     osc.onended = () => ctx.close();
+    } catch {}
+   }
+   if (seconds > 5) window.lastWingoBeep = null;
 
    if (left <= 0) {
     clearInterval(wingoTimer);
@@ -634,10 +710,10 @@ async function grantPoints() {
   await api('/admin/points/grant', 'POST', {
    uid: document.getElementById('grantUid').value,
    points: Number(document.getElementById('grantAmount').value),
-   note: 'Admin granted free practice points'
+   note: 'Admin granted free points'
   });
 
-  toast('Free practice points granted');
+  toast('Free points granted');
 
   document.getElementById('grantUid').value = '';
   document.getElementById('grantAmount').value = '';
