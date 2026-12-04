@@ -505,16 +505,14 @@ async function openApp() {
 
   updateUser();
 
-  if (me.role === 'admin') {
-   document.getElementById('wingoLockPanel')?.classList.remove('hidden');
-   // The old Wingo admin panel is not present in this version.
-   // Keep admin permissions and the existing points-review tools working.
-   const wingoAdminPanel = document.getElementById('wingoAdmin');
-   if (wingoAdminPanel) wingoAdminPanel.classList.remove('hidden');
-
-   document.getElementById('adminRequests')?.classList.remove('hidden');
-   document.getElementById('adminGrant')?.classList.remove('hidden');
-  }
+  // Reset every admin-only panel on each login/account switch.
+  // This prevents an admin panel from remaining visible to the next user
+  // on the same browser after the admin logs out.
+  const isAdmin = me?.role === 'admin';
+  ['wingoLockPanel', 'wingoAdmin', 'adminRequests', 'adminGrant'].forEach(id => {
+   const panel = document.getElementById(id);
+   if (panel) panel.classList.toggle('hidden', !isAdmin);
+  });
 
   await refreshWingo();
   await loadBetHistory();
