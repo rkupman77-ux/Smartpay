@@ -322,26 +322,30 @@ app.get('/api/transactions', auth, async (req, res) => {
 
 app.post('/api/points/request', auth, async (req, res) => {
   const points = Math.floor(Number(req.body.points));
+  const utr = String(req.body.utr || '').trim().slice(0, 40);
 
-  if (!Number.isFinite(points) || points < 1 || points > 1000000) {
+  if (!Number.isSafeInteger(points) || points < 1 || points > 1000000) {
     return res.status(400).json({ error: 'Invalid points amount' });
   }
+  if (utr && !/^[A-Za-z0-9-]{6,40}$/.test(utr)) {
+    return res.status(400).json({ error: 'Enter a valid UTR/reference number' });
+  }
+
+  const note = utr
+    ? 'UTR submitted for manual review: ' + utr
+    : 'Points request submitted without UTR';
 
   const { data, error } = await db
     .from('point_requests')
-    .insert({
-      user_id: req.user.id,
-      points,
-      note: 'Free practice points request; no payment claimed'
-    })
-    .select('id,points,status,created_at')
+    .insert({ user_id: req.user.id, points, note })
+    .select('id,points,status,created_at,note')
     .single();
 
   if (error) return res.status(400).json({ error: error.message });
 
   res.json({
     request: data,
-    message: 'Request sent. Points are added after admin approval.'
+    message: 'Request sent. Points are added only after manual approval.'
   });
 });
 
