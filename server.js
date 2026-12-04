@@ -466,7 +466,7 @@ app.post('/api/wingo/bets', auth, async (req, res) => {
   const amount = Math.floor(Number(req.body.amount));
 
   if (!/^WG\d{12}$/.test(period) ||
-      !['color', 'number'].includes(betType) ||
+      !['color', 'number', 'size'].includes(betType) ||
       !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) {
     return res.status(400).json({ error: 'Invalid bet details' });
   }
@@ -477,6 +477,9 @@ app.post('/api/wingo/bets', auth, async (req, res) => {
   if (betType === 'number' &&
       (!Number.isInteger(Number(selection)) || Number(selection) < 0 || Number(selection) > 9)) {
     return res.status(400).json({ error: 'Choose a number from 0 to 9' });
+  }
+  if (betType === 'size' && !['big', 'small'].includes(String(selection))) {
+    return res.status(400).json({ error: 'Choose Big or Small' });
   }
 
   const { data, error } = await db.rpc('place_wingo_bet', {
