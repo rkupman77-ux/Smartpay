@@ -17,6 +17,12 @@ create table if not exists public.wingo_bets (
 create index if not exists idx_wingo_bets_period_user
   on public.wingo_bets(period, user_id);
 
+alter table public.wingo_bets
+  drop constraint if exists wingo_bets_bet_type_check;
+alter table public.wingo_bets
+  add constraint wingo_bets_bet_type_check
+  check (bet_type in ('color','number','size'));
+
 create or replace function public.place_wingo_bet(
   p_user_id uuid,
   p_period text,
