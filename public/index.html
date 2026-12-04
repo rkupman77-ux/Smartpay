@@ -831,7 +831,6 @@ async function refreshAviator() {
    banner.style.display = 'none';
    banner.textContent = '';
   }
-  if (bet && bet.status !== 'pending') await reloadMe();
  } catch (error) {
   document.getElementById('aviatorStatus').textContent = error.message;
  } finally {
