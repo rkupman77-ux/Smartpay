@@ -245,6 +245,13 @@ label{font-size:12px;color:#c7c7d1}
   <button id="wingoLockButton" class="wide secondary" onclick="toggleWingoLock()">Loading lock status…</button>
  </div>
 
+ <div id="wingoDemoPreview" class="card hidden">
+  <h3>Demo Result Preview</h3>
+  <p class="small">This is a separate demo draw only. It does not predict, set, or affect any live Wingo result.</p>
+  <div class="timer" id="wingoDemoNumber">—</div>
+  <button class="wide secondary" onclick="generateWingoDemoPreview()">Generate Demo Number</button>
+ </div>
+
 </section>
 
 <!-- AVIATOR -->
@@ -475,6 +482,7 @@ async function openApp() {
 
   if (me.role === 'admin') {
    document.getElementById('wingoLockPanel')?.classList.remove('hidden');
+   document.getElementById('wingoDemoPreview')?.classList.remove('hidden');
    // The old Wingo admin panel is not present in this version.
    // Keep admin permissions and the existing points-review tools working.
    const wingoAdminPanel = document.getElementById('wingoAdmin');
@@ -655,6 +663,40 @@ async function refreshWingo() {
  } catch (error) {
   toast(error.message);
  }
+}
+
+async function loadBetHistory() {
+ try {
+  const data = await api('/wingo/history');
+  const target = document.getElementById('betHistory');
+  if (!target) return;
+  target.innerHTML = (data.bets || []).map(bet => `
+   <div class="history">
+    <span>${bet.period}<br>${bet.bet_type === 'number' ? 'Number ' + bet.selection : String(bet.selection).toUpperCase()} · ${bet.amount} pts</span>
+    <b>${bet.status === 'won' ? 'WON · +' + bet.payout : bet.status === 'lost' ? 'LOST' : 'PENDING'}</b>
+   </div>
+  `).join('') || '<p class="small">No previous bets yet.</p>';
+ } catch (error) {
+  const target = document.getElementById('betHistory');
+  if (target) target.textContent = error.message;
+ }
+}
+
+async function toggleWingoLock() {
+ try {
+  const data = await api('/admin/wingo/lock', 'POST', {});
+  toast(data.bettingLocked ? 'Wingo bets locked' : 'Wingo bets unlocked');
+  await refreshWingo();
+ } catch (error) {
+  toast(error.message);
+ }
+}
+
+function generateWingoDemoPreview() {
+ if (me?.role !== 'admin') return;
+ const number = Math.floor(Math.random() * 10);
+ document.getElementById('wingoDemoNumber').textContent = number;
+ toast('Demo number generated — live result is unchanged');
 }
 
 function updateRequestedPoints() {
