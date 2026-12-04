@@ -442,7 +442,7 @@ app.get('/api/wingo', auth, async (req, res) => {
 app.get('/api/wingo/history', auth, async (req, res) => {
   const { data, error } = await db
     .from('wingo_bets')
-    .select('id,period,bet_type,selection,amount,status,payout,created_at')
+    .select('id,period,bet_type,selection,amount,status,payout,created_at,settled_at')
     .eq('user_id', req.user.id)
     .order('created_at', { ascending: false })
     .limit(100);
