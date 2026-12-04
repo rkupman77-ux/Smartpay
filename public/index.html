@@ -390,6 +390,7 @@ let aviatorPollInterval = null;
 let aviatorRefreshBusy = false;
 let aviatorRoundState = null;
 let aviatorMyBet = null;
+let aviatorHistoryKey = '';
 let selectedWingoBet = null;
 
 const api = async (path, method = 'GET', body = null) => {
@@ -808,6 +809,8 @@ async function refreshAviator() {
   const data = await api('/aviator');
   aviatorRoundState = data.round;
   aviatorMyBet = data.myBet;
+  const historyKey = data.myBet ? data.myBet.id + ':' + data.myBet.status : '';
+  if (historyKey !== aviatorHistoryKey) { aviatorHistoryKey = historyKey; loadAviatorHistory(); }
   const round = data.round;
   const bet = data.myBet;
   document.getElementById('multiplier').textContent = Number(round.multiplier).toFixed(2) + 'x';
