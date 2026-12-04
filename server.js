@@ -38,7 +38,7 @@ const PORT = process.env.PORT || 3000;
 let wingoBettingLocked = false;
 
 function normalizePhone(value) {
-  let phone = String(value || '').replace(/[\\s()-]/g, '');
+  let phone = String(value || '').replace(/[\s()-]/g, '');
   if (phone.startsWith('+91')) phone = phone.slice(3);
   else if (phone.startsWith('91') && phone.length === 12) phone = phone.slice(2);
   return phone;
