@@ -109,6 +109,8 @@ label{font-size:12px;color:#c7c7d1}
 .mult{
  font-size:42px;text-align:center;font-weight:950;color:#ff596c
 }
+.win-banner{display:none;background:linear-gradient(120deg,#145c3b,#0c3328);border:2px solid #20d58b;color:#d7ffeb;border-radius:14px;padding:16px;text-align:center;font-weight:950;font-size:22px;margin:12px 0;box-shadow:0 0 22px #12c77a44}
+.win-banner small{display:block;font-size:14px;font-weight:700;margin-top:5px}
 .toast{
  position:fixed;top:70px;left:50%;transform:translateX(-50%);
  background:#333;padding:11px 16px;border-radius:12px;
@@ -229,6 +231,8 @@ label{font-size:12px;color:#c7c7d1}
   <div id="myWingoBets" class="small" style="margin-top:10px">Your bets will appear here.</div>
  </div>
 
+ <div id="wingoWinBanner" class="win-banner"></div>
+
  <div class="card">
   <h3>Bet History</h3>
   <div id="betHistory"><p class="small">Your previous bets will appear here.</p></div>
@@ -251,30 +255,22 @@ label{font-size:12px;color:#c7c7d1}
 <section id="aviator" class="page">
  <div class="row between">
   <h2>Aviator</h2>
-  <span class="pill">CRASH GAME</span>
+  <span class="pill">POINTS CRASH GAME</span>
  </div>
-
  <div class="card">
   <div class="plane">✈️</div>
   <div id="multiplier" class="mult">1.00x</div>
-  <p class="small" style="text-align:center" id="aviatorStatus">
-   Round starting soon…
-  </p>
-  <button class="wide" id="aviatorBtn" onclick="aviatorAction()">
-   Start Round
-  </button>
+  <p class="small" style="text-align:center" id="aviatorStatus">Connecting to shared round…</p>
+  <div id="aviatorWinBanner" class="win-banner"></div>
+  <label>Bet Amount (Points)</label>
+  <input id="aviatorBetAmount" type="number" min="1" max="1000000" step="1" inputmode="numeric" placeholder="Enter points to bet">
+  <button class="wide" id="aviatorBtn" onclick="placeAviatorBet()">Place Bet</button>
+  <button class="wide green" id="aviatorCashoutBtn" onclick="cashoutAviator()" disabled style="margin-top:9px">Cash Out</button>
+  <p class="small">Place your bet before takeoff. Cash out before the shared plane crashes to receive stake × multiplier points.</p>
  </div>
-
  <div class="card">
-  <h3>Round History</h3>
-  <div id="aviatorHistory">
-   <div class="small">History appears after each round.</div>
-  </div>
- </div>
-
- <div class="notice">
-  Aviator uses an automatic crash animation.
-  No cash betting or cash-out.
+  <h3>My Aviator Bet History</h3>
+  <div id="aviatorHistory"><div class="small">Your bets will appear here.</div></div>
  </div>
 </section>
 
@@ -390,9 +386,10 @@ label{font-size:12px;color:#c7c7d1}
 let token = localStorage.getItem('rg_token') || '';
 let me = null;
 let wingoTimer = null;
-let aviatorRunning = false;
-let aviatorInterval = null;
-let aviatorRounds = [];
+let aviatorPollInterval = null;
+let aviatorRefreshBusy = false;
+let aviatorRoundState = null;
+let aviatorMyBet = null;
 let selectedWingoBet = null;
 
 const api = async (path, method = 'GET', body = null) => {
@@ -520,6 +517,7 @@ function logout() {
  me = null;
  localStorage.removeItem('rg_token');
  clearInterval(wingoTimer);
+ clearInterval(aviatorPollInterval);
 
  document.getElementById('authView').classList.remove('hidden');
  document.getElementById('appView').classList.add('hidden');
@@ -675,6 +673,12 @@ async function loadBetHistory() {
     <b>${bet.status === 'won' ? 'WON · +' + bet.payout : bet.status === 'lost' ? 'LOST' : 'PENDING'}</b>
    </div>
   `).join('') || '<p class="small">No previous bets yet.</p>';
+  const recentWin = (data.bets || []).find(bet => bet.status === 'won' && Date.now() - new Date(bet.settled_at || bet.created_at).getTime() < 120000);
+  const banner = document.getElementById('wingoWinBanner');
+  if (banner) {
+   if (recentWin) { banner.style.display = 'block'; banner.innerHTML = 'YOU WON 2X<small>+' + Number(recentWin.payout).toLocaleString('en-IN') + ' POINTS</small>'; }
+   else { banner.style.display = 'none'; banner.textContent = ''; }
+  }
  } catch (error) {
   const target = document.getElementById('betHistory');
   if (target) target.textContent = error.message;
@@ -795,59 +799,84 @@ async function loadTransactions() {
  }
 }
 
-/* AVIATOR AUTOMATIC CRASH GAME */
+/* AVIATOR — server-authoritative shared points game */
 
-function aviatorAction() {
- if (aviatorRunning) return;
-
- aviatorRunning = true;
-
- const button = document.getElementById('aviatorBtn');
- const status = document.getElementById('aviatorStatus');
- const multiplier = document.getElementById('multiplier');
- const plane = document.querySelector('.plane');
-
- button.disabled = true;
- status.textContent = 'Plane flying…';
-
- let value = 1;
- const start = Date.now();
- const crash = 1.2 + Math.random() * 5.8;
-
- multiplier.textContent = '1.00x';
- plane.style.animationDuration = '.45s';
-
- aviatorInterval = setInterval(() => {
-  const elapsed = (Date.now() - start) / 1000;
-
-  value = 1 + elapsed * 0.42 + elapsed * elapsed * 0.055;
-
-  if (value >= crash) {
-   value = crash;
-   multiplier.textContent = value.toFixed(2) + 'x';
-
-   clearInterval(aviatorInterval);
-
-   aviatorRunning = false;
-   button.disabled = false;
-   status.textContent = 'CRASHED 💥';
-
-   aviatorRounds.unshift(value.toFixed(2) + 'x');
-
-   document.getElementById('aviatorHistory').innerHTML =
-    aviatorRounds.slice(0, 12).map(round => `
-     <div class="history">
-      <span>Round</span>
-      <b>${round}</b>
-     </div>
-    `).join('');
-
-   plane.style.animationDuration = '1.4s';
-   return;
+async function refreshAviator() {
+ if (aviatorRefreshBusy || !token || !document.getElementById('aviator').classList.contains('active')) return;
+ aviatorRefreshBusy = true;
+ try {
+  const data = await api('/aviator');
+  aviatorRoundState = data.round;
+  aviatorMyBet = data.myBet;
+  const round = data.round;
+  const bet = data.myBet;
+  document.getElementById('multiplier').textContent = Number(round.multiplier).toFixed(2) + 'x';
+  const status = document.getElementById('aviatorStatus');
+  const place = document.getElementById('aviatorBtn');
+  const cash = document.getElementById('aviatorCashoutBtn');
+  const banner = document.getElementById('aviatorWinBanner');
+  if (round.status === 'betting') status.textContent = 'Next flight in ' + Math.ceil(round.bettingMs / 1000) + ' seconds';
+  else if (round.status === 'flying') status.textContent = 'Plane flying · Cash out before crash!';
+  else status.textContent = 'CRASHED at ' + Number(round.crashMultiplier).toFixed(2) + 'x 💥';
+  place.disabled = !!bet || round.status !== 'betting';
+  place.textContent = bet ? 'Bet Placed' : round.status === 'betting' ? 'Place Bet' : 'Wait for Next Round';
+  cash.disabled = !(bet && bet.status === 'pending' && round.status === 'flying');
+  if (bet && bet.status === 'won') {
+   banner.style.display = 'block';
+   banner.innerHTML = 'YOU WON<small>+' + Number(bet.payout).toLocaleString('en-IN') + ' POINTS · ' + Number(bet.cashout_multiplier).toFixed(2) + 'x</small>';
+  } else if (bet && bet.status === 'lost') {
+   banner.style.display = 'block';
+   banner.innerHTML = 'BET LOST<small>Plane crashed before cash out</small>';
+  } else if (!bet) {
+   banner.style.display = 'none';
+   banner.textContent = '';
   }
+  if (bet && bet.status !== 'pending') await reloadMe();
+ } catch (error) {
+  document.getElementById('aviatorStatus').textContent = error.message;
+ } finally {
+  aviatorRefreshBusy = false;
+ }
+}
 
-  multiplier.textContent = value.toFixed(2) + 'x';
- }, 80);
+async function placeAviatorBet() {
+ try {
+  const amount = Math.floor(Number(document.getElementById('aviatorBetAmount').value));
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) throw new Error('Enter a valid points amount');
+  await api('/aviator/bets', 'POST', { amount });
+  document.getElementById('aviatorBetAmount').value = '';
+  await reloadMe();
+  toast('Aviator bet placed · ' + amount + ' points deducted');
+  await refreshAviator();
+  await loadAviatorHistory();
+ } catch (error) { toast(error.message); }
+}
+
+async function cashoutAviator() {
+ try {
+  if (!aviatorMyBet || !aviatorMyBet.id) throw new Error('No active bet to cash out');
+  const data = await api('/aviator/cashout', 'POST', { betId: aviatorMyBet.id });
+  await reloadMe();
+  const banner = document.getElementById('aviatorWinBanner');
+  banner.style.display = 'block';
+  banner.innerHTML = 'YOU WON<small>+' + Number(data.result.payout).toLocaleString('en-IN') + ' POINTS · ' + Number(data.result.multiplier).toFixed(2) + 'x</small>';
+  toast('Cash out successful · +' + data.result.payout + ' points');
+  await refreshAviator();
+  await loadAviatorHistory();
+ } catch (error) { toast(error.message); await refreshAviator(); }
+}
+
+async function loadAviatorHistory() {
+ try {
+  const data = await api('/aviator/history');
+  const target = document.getElementById('aviatorHistory');
+  target.innerHTML = (data.bets || []).map(bet => {
+   const result = bet.status === 'won'
+    ? 'WON · +' + Number(bet.payout).toLocaleString('en-IN') + ' pts · ' + Number(bet.cashout_multiplier).toFixed(2) + 'x'
+    : bet.status === 'lost' ? 'LOST · 0 pts' : 'PENDING';
+   return '<div class="history"><span>Bet ' + Number(bet.amount).toLocaleString('en-IN') + ' pts</span><b>' + result + '</b></div>';
+  }).join('') || '<p class="small">No Aviator bets yet.</p>';
+ } catch (error) { document.getElementById('aviatorHistory').textContent = error.message; }
 }
 
 /* AUTO LOGIN */
