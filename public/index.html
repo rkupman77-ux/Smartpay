@@ -452,9 +452,13 @@ async function openApp() {
   updateUser();
 
   if (me.role === 'admin') {
-   document.getElementById('wingoAdmin').classList.remove('hidden');
-   document.getElementById('adminRequests').classList.remove('hidden');
-   document.getElementById('adminGrant').classList.remove('hidden');
+   // The old Wingo admin panel is not present in this version.
+   // Keep admin permissions and the existing points-review tools working.
+   const wingoAdminPanel = document.getElementById('wingoAdmin');
+   if (wingoAdminPanel) wingoAdminPanel.classList.remove('hidden');
+
+   document.getElementById('adminRequests')?.classList.remove('hidden');
+   document.getElementById('adminGrant')?.classList.remove('hidden');
   }
 
   await refreshWingo();
