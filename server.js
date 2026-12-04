@@ -190,6 +190,15 @@ async function settleWingo() {
         ? round.result_number
         : crypto.randomInt(0, 10);
 
+    const { error: payoutError } = await db.rpc('settle_wingo_bets', {
+      p_period: round.period,
+      p_result_number: number
+    });
+    if (payoutError) {
+      console.error('Wingo bet settlement failed:', payoutError.message);
+      continue;
+    }
+
     const { error: settleError } = await db
       .from('wingo_rounds')
       .update({
@@ -199,16 +208,7 @@ async function settleWingo() {
       .eq('period', round.period)
       .eq('completed', false);
 
-    if (settleError) {
-      console.error('Wingo result update failed:', settleError.message);
-      continue;
-    }
-
-    const { error: payoutError } = await db.rpc('settle_wingo_bets', {
-      p_period: round.period,
-      p_result_number: number
-    });
-    if (payoutError) console.error('Wingo bet settlement failed:', payoutError.message);
+    if (settleError) console.error('Wingo result update failed:', settleError.message);
   }
 }
 
