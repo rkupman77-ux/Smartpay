@@ -1,331 +1,474 @@
 <!doctype html>
-<html lang="en">
+<html lang="hi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RAJA GAME</title>
-<style>
-body{font-family:system-ui;margin:0;background:#f5f7fb;color:#172033}header{background:#111827;color:#fff;padding:16px}main{max-width:900px;margin:auto;padding:16px}.card{background:#fff;padding:16px;border-radius:14px;margin:12px 0;box-shadow:0 2px 12px #0001}button,input,select{width:100%;padding:12px;margin:6px 0;border-radius:9px;border:1px solid #ccd3df;box-sizing:border-box}button{background:#16a34a;color:#fff;border:0;font-weight:700}.danger{background:#dc2626}.muted{color:#667085}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.hidden{display:none}.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button{width:auto}.small{font-size:13px}
-</style>
-
-
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#b51220">
+  <title>RAJA GAME</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#100d0e;color:#fff;font-family:Arial,sans-serif}
+    header{background:linear-gradient(120deg,#79000b,#d51e2b);padding:22px 16px;text-align:center}
+    header h1{margin:0;font-size:30px;letter-spacing:2px}
+    header p{margin:7px 0 0;color:#ffe1e1}
+    main{max-width:760px;margin:18px auto;padding:0 14px}
+    .panel{background:#21191b;border:1px solid #553037;border-radius:14px;padding:16px;margin:14px 0}
+    h2{margin:0 0 14px;color:#ffd36a;font-size:20px}
+    input,select,button{width:100%;padding:13px;border-radius:9px;border:1px solid #70545a;background:#130f10;color:#fff;margin:6px 0;font-size:15px}
+    button{background:#bd1725;border:0;font-weight:bold;cursor:pointer}
+    button.secondary{background:#47383b}
+    button:disabled{opacity:.5}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+    .muted{color:#c6b8ba;font-size:13px}
+    .hidden{display:none!important}
+    .balance{font-size:32px;color:#ffd36a;font-weight:bold}
+    .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .tabs button{font-size:13px;padding:10px}
+    .card{background:#302326;padding:12px;border-radius:10px;margin:8px 0}
+    .notice{color:#ffd36a;min-height:20px;white-space:pre-wrap}
+    .danger{color:#ff9da4}
+    .ok{color:#9ef0b0}
+    a{color:#ffd36a}
+    .gamebox{background:#120f10;border-radius:12px;padding:16px;text-align:center}
+    @media(max-width:480px){
+      .row{grid-template-columns:1fr}
+      .tabs{grid-template-columns:repeat(2,1fr)}
+    }
+  </style>
 </head>
 <body>
-<header><b id="siteName">RAJA GAME</b><span id="status" style="float:right"></span></header>
+
+<header>
+  <h1>RAJA GAME</h1>
+  <p>Arcade games • Points • Player account</p>
+</header>
+
 <main>
-<section id="auth" class="card">
+  <div id="authPanel" class="panel">
+    <h2>Welcome</h2>
 
-<h2>RAJA GAME Register</h2>
+    <div class="row">
+      <button id="showLogin">Login</button>
+      <button id="showRegister" class="secondary">Register</button>
+    </div>
 
-<input id="phone" type="tel"
-placeholder="Enter mobile number"
-maxlength="10">
+    <form id="authForm">
+      <input id="phone" inputmode="numeric" maxlength="10"
+        placeholder="10-digit mobile number" required>
 
-<input id="password" type="password"
-placeholder="Create password">
+      <input id="password" type="password" minlength="6"
+        placeholder="Password (minimum 6 characters)" required>
 
-<button onclick="registerWithOtp()">
-Register & Get OTP
-</button>
+      <input id="confirmPassword" type="password" minlength="6"
+        placeholder="Confirm password" class="hidden">
 
-<input id="otp" type="text"
-placeholder="Enter 6 digit OTP"
-maxlength="6" style="display:none">
+      <button id="authSubmit">Login</button>
+    </form>
 
-<button id="verifyBtn"
-onclick="verifyRegisterOtp()"
-style="display:none">
-Verify OTP
-</button>
+    <p class="muted">
+      Mobile number ownership is not verified by OTP.
+      Use a password you do not use elsewhere.
+    </p>
 
-<p id="authMsg"></p>
+    <div id="authMsg" class="notice"></div>
+  </div>
 
-<hr>
+  <section id="appPanel" class="hidden">
+    <div class="panel">
+      <div class="muted">Your points balance</div>
+      <div class="balance" id="balance">0</div>
+      <div class="muted" id="identity"></div>
+      <button id="logout" class="secondary">Logout</button>
+    </div>
 
-<h2>Login</h2>
+    <div class="tabs">
+      <button data-tab="buy">Buy Points</button>
+      <button data-tab="games">Games</button>
+      <button data-tab="history">History</button>
+      <button data-tab="admin" id="adminTab" class="hidden">Admin</button>
+    </div>
 
-<input id="loginPhone" type="tel"
-placeholder="Mobile number">
+    <section id="buy" class="panel tab">
+      <h2>Buy Points</h2>
 
-<input id="loginPassword" type="password"
-placeholder="Password">
+      <p class="muted">
+        Choose a package, pay using the payment details supplied by
+        the site owner, then submit UTR and screenshot.
+        Points are added only after manual verification.
+        These points are non-cash and cannot be withdrawn or redeemed.
+      </p>
 
-<button onclick="loginWithPassword()">
-Login
-</button>
+      <label>Package</label>
+      <select id="amount">
+        <option value="500">₹500 — 500 points</option>
+        <option value="1000">₹1,000 — 1,000 points</option>
+        <option value="2000">₹2,000 — 2,000 points</option>
+        <option value="4000">₹4,000 — 4,000 points</option>
+        <option value="5000">₹5,000 — 5,000 points</option>
+      </select>
 
-</section>
+      <input id="utr" placeholder="UTR / payment reference">
 
-<section id="app" class="hidden">
-<div class="card">
-<h2>Account</h2><div>Balance: <b>₹<span id="balance">0</span></b></div>
-<button class="danger" onclick="logout()">Logout</button>
-</div>
+      <label class="muted">
+        Payment screenshot (JPG, PNG or WEBP; max 8 MB)
+      </label>
 
-<div class="tabs">
-<button onclick="show('orders')">Orders</button>
-<button onclick="show('withdraw')">Withdraw</button>
-<button onclick="show('history')">History</button>
-<button id="adminTab" class="hidden" onclick="show('admin')">Admin</button>
-<a id="support" href="https://t.me/+dhCFSnSLGM05NWQ1" target="_blank" style="padding:12px">Telegram Support</a>
-</div>
+      <input id="proof" type="file"
+        accept="image/jpeg,image/png,image/webp">
 
-<div id="orders" class="card">
-<h2>Place Order</h2>
-<div id="amounts" class="grid">
-<div class="card">
-  <button onclick="createOrder(500)">
-    <b>₹500</b><br>
-    10% Payout: ₹50<br>
-    <b>Total: ₹550</b>
-  </button>
-</div>
+      <button id="submitPurchase">Submit payment proof</button>
+      <div id="buyMsg" class="notice"></div>
+    </section>
 
-<div class="card">
-  <button onclick="createOrder(1000)">
-    <b>₹1,000</b><br>
-    10% Payout: ₹100<br>
-    <b>Total: ₹1,100</b>
-  </button>
-</div>
+    <section id="games" class="panel tab hidden">
+      <h2>Arcade Games</h2>
 
-<div class="card">
-  <button onclick="createOrder(1500)">
-    <b>₹1,500</b><br>
-    10% Payout: ₹150<br>
-    <b>Total: ₹1,650</b>
-  </button>
-</div>
+      <div class="row">
+        <div class="gamebox">
+          <h3>Wingo 1 Minute</h3>
+          <div id="wingoTimer" class="balance">60</div>
+          <p class="muted">
+            Practice round timer only. No betting or cash prizes.
+          </p>
+          <button id="startWingo">Start round</button>
+          <div id="wingoResult"></div>
+        </div>
 
-<div class="card">
-  <button onclick="createOrder(2000)">
-    <b>₹2,000</b><br>
-    10% Payout: ₹200<br>
-    <b>Total: ₹2,200</b>
-  </button>
-</div>
-
-<div class="card">
-  <button onclick="createOrder(2500)">
-    <b>₹2,500</b><br>
-    10% Payout: ₹250<br>
-    <b>Total: ₹2,750</b>
-  </button>
-</div>
-
-<div class="card">
-  <button onclick="createOrder(3000)">
-    <b>₹3,000</b><br>
-    10% Payout: ₹300<br>
-    <b>Total: ₹3,300</b>
-  </button>
-</div>
-
-<div class="card">
-  <button onclick="createOrder(5000)">
-    <b>₹5,000</b><br>
-    10% Payout: ₹500<br>
-    <b>Total: ₹5,500</b>
-  </button>
-</div>
-
-</div>
-
-<div id="orderBox"></div>
-</div>
-<div id="withdraw" class="card hidden">
-<h2>Withdrawal</h2>
-<input id="wAmount" type="number" placeholder="Amount">
-<input id="wPhone" type="tel" inputmode="numeric" placeholder="Phone Number" required><select id="wMethod"><option>BANK</option><option>UPI</option><option>PHONEPE</option><option>PAYTM</option></select>
-<textarea id="wDetails" style="width:100%;height:100px" placeholder="Enter payout details"></textarea>
-<button onclick="withdraw()">Submit Withdrawal</button><p id="wMsg" class="muted"></p>
-</div>
-
-<div id="history" class="card hidden"><h2>My History</h2><div id="historyList"></div></div>
-
-<div id="admin" class="card hidden">
-<h2>Admin</h2>
-<h3>Payment reviews</h3><div id="adminOrders"></div>
-<h3>Withdrawals</h3><div id="adminWithdrawals"></div>
-<h3>Settings</h3>
-<input id="sBank" placeholder="Bank name"><input id="sHolder" placeholder="Account holder"><input id="sAccount" placeholder="Account number"><input id="sIfsc" placeholder="IFSC"><input id="sUpi" placeholder="UPI ID"><input id="sSupport" placeholder="Telegram/support URL"><input id="sAmounts" placeholder="500,1000,1500,2000,2500,3000,5000">
-<button onclick="saveSettings()">Save settings</button>
-<p class="small muted">Only verified payment proofs should be approved. Approval credits the order amount to the user's balance.</p>
-</div>
-
-</main>
-<script>
-let token='', me=null, cfg={};
-let sb=null;const $=id=>document.getElementById(id);
-async function api(path,opt={}){opt.headers=opt.headers||{};if(token)opt.headers.Authorization='Bearer '+token;let r=await fetch(path,opt);let j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Request failed');return j}
-async function init(){cfg=await api('/api/config');sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey);$('siteName').textContent=cfg.siteName;$('support').href='https://t.me/+dhCFSnSLGM05NWQ1';$('amounts').innerHTML=cfg.orderAmounts.map(a=>{const payout=a*0.10,total=a+payout;return `<div class="card"><button onclick="createOrder(${a})">₹${a}</button><br><span>10% Payout: ₹${payout.toFixed(0)}</span><br><b>Total: ₹${total.toFixed(0)}</b></div>`}).join('');}
-async function login(){try{let j=await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value,password:$('password').value})});token=j.session.access_token;await loadMe();$('authMsg').textContent='Logged in'}catch(e){$('authMsg').textContent=e.message}}
-async function register(){try{let j=await api('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value,password:$('password').value})});if(j.session){token=j.session.access_token;await loadMe()}else $('authMsg').textContent=j.message}catch(e){$('authMsg').textContent=e.message}}
-async function loadMe(){let j=await api('/api/me');me=j;token=token; $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('balance').textContent=Number(j.profile.balance||0).toFixed(2);if(j.profile.role==='admin'){$('adminTab').classList.remove('hidden');loadAdmin()}loadHistory()}
-async function logout(){token='';me=null;location.reload()}
-function show(id){
-  for(const x of ['orders','withdraw','history','admin']){
-    $(x).classList.add('hidden');
-  }
-
-  $(id).classList.remove('hidden');
-}
-async function createOrder(amount){
-  const payout = amount * 0.10;
-  const total = amount + payout;
-
-  try{
-    const j = await api('/api/orders',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({amount})
-    });
-
-    if(j.error){
-      alert(j.error);
-      return;
-    }
-
-    $('orderBox').innerHTML = `
-      <div class="card">
-        <h3>Complete Payment</h3>
-
-        <p><b>Order:</b> ₹${amount.toLocaleString('en-IN')}</p>
-        <p><b>10% Payout:</b> ₹${payout.toLocaleString('en-IN')}</p>
-        <p><b>Total:</b> ₹${total.toLocaleString('en-IN')}</p>
-
-        <hr>
-
-        <h3>Bank / Payment Details</h3>
-
-        <p><b>Bank:</b> ${cfg.bankName || 'Not set'}</p>
-        <p><b>Account Holder:</b> ${cfg.accountHolder || 'Not set'}</p>
-        <p><b>Account Number:</b> ${cfg.accountNumber || 'Not set'}</p>
-        <p><b>IFSC:</b> ${cfg.ifsc || 'Not set'}</p>
-        <p><b>UPI ID:</b> ${cfg.upiId || 'Not set'}</p>
-
-        <hr>
-
-        <label><b>UTR / Transaction ID</b></label>
-        <input id="utr" type="text" placeholder="Enter UTR / Transaction ID">
-
-        <label><b>Payment Screenshot</b></label>
-        <input id="shot" type="file" accept="image/jpeg,image/png,image/webp">
-
-        <button onclick="submitProof('${j.order.id}')">
-          Submit Payment Proof
-        </button>
-
-        <p id="proofMsg" class="muted"></p>
+        <div class="gamebox">
+          <h3>Aviator Arcade</h3>
+          <div id="aviatorMult" class="balance">1.00x</div>
+          <p class="muted">
+            Tap stop to record a reaction score. No stake or cash-out.
+          </p>
+          <button id="startAviator">Start flight</button>
+          <button id="stopAviator" class="secondary" disabled>Stop</button>
+          <div id="aviatorResult"></div>
+        </div>
       </div>
-    `;
-  }catch(e){
-    alert(e.message || 'Order create failed');
+
+      <div id="gameMsg" class="notice"></div>
+    </section>
+
+    <section id="history" class="panel tab hidden">
+      <h2>History</h2>
+      <button id="refreshHistory" class="secondary">Refresh history</button>
+      <div id="historyList"></div>
+    </section>
+
+    <section id="admin" class="panel tab hidden">
+      <h2>Admin — Pending payment proofs</h2>
+      <button id="refreshAdmin" class="secondary">Refresh requests</button>
+      <div id="adminList"></div>
+    </section>
+  </section>
+</main>
+
+<script>
+let token = localStorage.getItem("raja_token") || "";
+let currentUser = null;
+let registerMode = false;
+let wingoInterval = null;
+let aviatorInterval = null;
+let flightStart = 0;
+
+const $ = id => document.getElementById(id);
+
+async function api(path, options = {}) {
+  const headers = options.headers || {};
+
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  if (!(options.body instanceof FormData) && options.body) {
+    headers["Content-Type"] = "application/json";
   }
+
+  const response = await fetch(path, {...options, headers});
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) throw new Error(data.error || "Request failed");
+
+  return data;
 }
-async function submitProof(orderId){
-  const utr = $('utr').value.trim();
-  const shot = $('shot').files[0];
-  const msg = $('proofMsg');
 
-  if(!utr){
-    msg.textContent = 'UTR / Transaction ID enter karo.';
-    return;
-  }
+function message(id, text, good = false) {
+  $(id).textContent = text;
+  $(id).className = "notice " + (good ? "ok" : "danger");
+}
 
-  if(!shot){
-    msg.textContent = 'Payment screenshot select karo.';
-    return;
-  }
+function showMode(reg) {
+  registerMode = reg;
+  $("confirmPassword").classList.toggle("hidden", !reg);
+  $("authSubmit").textContent = reg ? "Create account" : "Login";
+  $("showLogin").className = reg ? "secondary" : "";
+  $("showRegister").className = reg ? "" : "secondary";
+  $("authMsg").textContent = "";
+}
 
-  msg.textContent = 'Payment proof submit ho raha hai...';
+$("showLogin").onclick = () => showMode(false);
+$("showRegister").onclick = () => showMode(true);
 
-  try{
-    const fd = new FormData();
-    fd.append('utr', utr);
-    fd.append('screenshot', shot);
-
-    const j = await api('/api/orders/' + orderId + '/proof',{
-      method:'POST',
-      body:fd
-    });
-
-    msg.textContent = 'Payment proof submitted. Admin review karega.';
-    await loadHistory();
-
-  }catch(e){
-    msg.textContent = e.message || 'Payment proof submit failed';
-  }
-  }
-async function sendOtp(){  const msg = $('authMsg');
-  const email = $('email').value.trim();
-
-  if(!email){
-    msg.textContent = 'Email enter karo';
-    return;
-  }
-
-  msg.textContent = 'OTP bheja ja raha hai...';
+$("authForm").onsubmit = async e => {
+  e.preventDefault();
+  message("authMsg", "Please wait...");
 
   try {
-    if(!window.supabase || !sb){
-      msg.textContent = 'Supabase load nahi hua.';
-      return;
-    }
+    const body = {
+      phone: $("phone").value,
+      password: $("password").value
+    };
 
-    const { error } = await sb.auth.signInWithOtp({
-      email: email,
-      options: { shouldCreateUser: true }
+    const result = registerMode
+      ? await api("/api/auth/register", {
+          method: "POST",
+          body: JSON.stringify({
+            ...body,
+            confirmPassword: $("confirmPassword").value
+          })
+        })
+      : await api("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify(body)
+        });
+
+    token = result.token;
+    localStorage.setItem("raja_token", token);
+
+    await loadApp();
+    message("authMsg", "Login successful.", true);
+
+  } catch (err) {
+    message("authMsg", err.message);
+  }
+};
+
+async function loadApp() {
+  const data = await api("/api/me");
+  currentUser = data.user;
+
+  $("authPanel").classList.add("hidden");
+  $("appPanel").classList.remove("hidden");
+
+  $("balance").textContent =
+    Number(currentUser.points).toLocaleString("en-IN");
+
+  $("identity").textContent =
+    `UID: ${currentUser.uid} • Mobile: ${currentUser.phone}`;
+
+  $("adminTab").classList.toggle(
+    "hidden",
+    currentUser.role !== "admin"
+  );
+
+  document.querySelectorAll(".tab").forEach(x => x.classList.add("hidden"));
+  $("buy").classList.remove("hidden");
+}
+
+$("logout").onclick = () => {
+  token = "";
+  currentUser = null;
+  localStorage.removeItem("raja_token");
+  $("appPanel").classList.add("hidden");
+  $("authPanel").classList.remove("hidden");
+};
+
+document.querySelectorAll("[data-tab]").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll(".tab").forEach(x => x.classList.add("hidden"));
+    $(b.dataset.tab).classList.remove("hidden");
+
+    if (b.dataset.tab === "history") loadHistory();
+    if (b.dataset.tab === "admin") loadAdmin();
+  };
+});
+
+$("submitPurchase").onclick = async () => {
+  try {
+    const file = $("proof").files[0];
+
+    if (!file) throw new Error("Choose a screenshot first.");
+
+    const form = new FormData();
+    form.append("amount", $("amount").value);
+    form.append("utr", $("utr").value);
+    form.append("screenshot", file);
+
+    const result = await api("/api/purchases", {
+      method: "POST",
+      body: form
     });
 
-    if(error){
-      msg.textContent = error.message;
-      return;
+    message("buyMsg", result.message, true);
+    $("utr").value = "";
+    $("proof").value = "";
+
+  } catch (e) {
+    message("buyMsg", e.message);
+  }
+};
+
+async function loadHistory() {
+  try {
+    const [p, t] = await Promise.all([
+      api("/api/purchases/mine"),
+      api("/api/transactions")
+    ]);
+
+    $("historyList").innerHTML = "";
+
+    [
+      ...p.purchases.map(x => ({
+        date: x.created_at,
+        title: `Purchase ₹${x.amount_inr} • ${x.points} points`,
+        status: x.status
+      })),
+      ...t.transactions.map(x => ({
+        date: x.created_at,
+        title: x.description || x.type,
+        status: `${x.delta > 0 ? "+" : ""}${x.delta} points`
+      }))
+    ]
+    .sort((a,b) => new Date(b.date) - new Date(a.date))
+    .forEach(x => {
+      const d = document.createElement("div");
+      d.className = "card";
+      d.textContent =
+        `${x.title} — ${x.status} — ${new Date(x.date).toLocaleString()}`;
+      $("historyList").appendChild(d);
+    });
+
+    if (!$("historyList").children.length) {
+      $("historyList").textContent = "No history yet.";
     }
 
-    msg.textContent = 'OTP email par bhej diya gaya hai.';
-    $('otp').style.display = 'block';
-    $('verifyBtn').style.display = 'inline-block';
-
-  }catch(e){
-    msg.textContent = e.message || 'OTP send failed';
+  } catch (e) {
+    $("historyList").textContent = e.message;
   }
 }
-async function verifyOTP(){
-  const email = $('email').value.trim();
-  const otp = $('otp').value.trim();
 
-  const { data, error } = await sb.auth.verifyOtp({
-    email: email,
-    token: otp,
-    type: 'email'
+$("refreshHistory").onclick = loadHistory;
+$("refreshAdmin").onclick = loadAdmin;
+
+async function loadAdmin() {
+  try {
+    const data = await api("/api/admin/purchases");
+    $("adminList").innerHTML = "";
+
+    data.purchases.forEach(p => {
+      const box = document.createElement("div");
+      box.className = "card";
+
+      const title = document.createElement("p");
+      title.textContent =
+        `${p.game_users?.phone || "User"} • UID ${p.game_users?.uid || ""} • ₹${p.amount_inr} / ${p.points} points • UTR ${p.utr}`;
+
+      box.appendChild(title);
+
+      if (p.screenshot_url) {
+        const a = document.createElement("a");
+        a.href = p.screenshot_url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = "Open payment screenshot";
+        box.appendChild(a);
+      }
+
+      ["APPROVED", "REJECTED"].forEach(decision => {
+        const btn = document.createElement("button");
+        btn.textContent = decision;
+        btn.className = decision === "REJECTED" ? "secondary" : "";
+
+        btn.onclick = async () => {
+          try {
+            await api(`/api/admin/purchases/${p.id}/review`, {
+              method: "POST",
+              body: JSON.stringify({decision})
+            });
+
+            await loadAdmin();
+
+          } catch (e) {
+            alert(e.message);
+          }
+        };
+
+        box.appendChild(btn);
+      });
+
+      $("adminList").appendChild(box);
+    });
+
+    if (!data.purchases.length) {
+      $("adminList").textContent = "No pending requests.";
+    }
+
+  } catch (e) {
+    $("adminList").textContent = e.message;
+  }
+}
+
+$("startWingo").onclick = () => {
+  clearInterval(wingoInterval);
+
+  let left = 60;
+  $("wingoTimer").textContent = left;
+  $("wingoResult").textContent = "Round running...";
+
+  wingoInterval = setInterval(() => {
+    left--;
+    $("wingoTimer").textContent = left;
+
+    if (left <= 0) {
+      clearInterval(wingoInterval);
+
+      const score = Math.floor(Math.random() * 1000);
+      $("wingoResult").textContent =
+        `Practice round complete • score ${score}`;
+
+      api("/api/arcade/score", {
+        method: "POST",
+        body: JSON.stringify({game: "WINGO", score})
+      }).catch(() => {});
+    }
+  }, 1000);
+};
+
+$("startAviator").onclick = () => {
+  clearInterval(aviatorInterval);
+
+  flightStart = Date.now();
+  $("startAviator").disabled = true;
+  $("stopAviator").disabled = false;
+  $("aviatorResult").textContent = "Flight running";
+
+  aviatorInterval = setInterval(() => {
+    $("aviatorMult").textContent =
+      (1 + (Date.now() - flightStart) / 5000).toFixed(2) + "x";
+  }, 100);
+};
+
+$("stopAviator").onclick = async () => {
+  clearInterval(aviatorInterval);
+
+  const score = Math.max(0, Math.floor((Date.now() - flightStart) / 100));
+
+  $("startAviator").disabled = false;
+  $("stopAviator").disabled = true;
+  $("aviatorResult").textContent = `Reaction score: ${score}`;
+
+  try {
+    await api("/api/arcade/score", {
+      method: "POST",
+      body: JSON.stringify({game: "AVIATOR", score})
+    });
+  } catch {}
+};
+
+if (token) {
+  loadApp().catch(() => {
+    token = "";
+    localStorage.removeItem("raja_token");
   });
-
-  if(error){
-    $('authMsg').textContent = error.message;
-    return;
-  }
-
-  token = data.session.access_token;
-
-  $('authMsg').textContent = 'Login successful!';
-
-  try {
-    await loadMe();
-    show('orders');
-  } catch(e) {
-    $('authMsg').textContent = e.message || 'Login ke baad profile load nahi hui';
-  }
-  }async function loadHistory(){let o=await api('/api/orders'),w=await api('/api/withdrawals');$('historyList').innerHTML=[...o.orders.map(x=>`<div class="card">Order ₹${x.amount} — ${x.status} — ${new Date(x.created_at).toLocaleString()}</div>`),...w.withdrawals.map(x=>`<div class="card">Withdrawal ₹${x.amount} — ${x.method} — ${x.status}</div>`)].join('')||'No history'}
-async function withdraw(){try{let j=await api('/api/withdrawals',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount:Number($('wAmount').value),phone:$('wPhone').value.trim(),method:$('wMethod').value,details:{text:$('wDetails').value}})});$('wMsg').textContent='Submitted';await loadMe()}catch(e){$('wMsg').textContent=e.message}}
-async function loadAdmin(){let [o,w,s]=await Promise.all([api('/api/admin/orders'),api('/api/admin/withdrawals'),api('/api/admin/settings')]);$('adminOrders').innerHTML=o.orders.map(x=>`<div class="card"><b>₹${x.amount}</b> — ${x.profiles?.email||x.user_id} — ${x.status} ${x.status==='PENDING_REVIEW'?`<a href="/api/admin/screenshot/${x.id}" target="_blank">View screenshot</a><button onclick="review('${x.id}','APPROVED')">Approve</button><button class="danger" onclick="review('${x.id}','REJECTED')">Reject</button>`:''}</div>`).join('')||'No orders';$('adminWithdrawals').innerHTML=w.withdrawals.map(x=>`<div class="card">₹${x.amount} — ${x.method} — ${x.profiles?.email||x.user_id} — ${x.status} ${x.status==='PENDING'?`<button onclick="wd('${x.id}','PAID')">Mark paid</button><button class="danger" onclick="wd('${x.id}','REJECTED')">Reject/return funds</button>`:''}</div>`).join('')||'No withdrawals';$('sBank').value=s.bank_name||'';$('sHolder').value=s.account_holder||'';$('sAccount').value=s.account_number||'';$('sIfsc').value=s.ifsc||'';$('sUpi').value=s.upi_id||'';$('sSupport').value=s.support_url||cfg.supportUrl;$('sAmounts').value=s.order_amounts||cfg.orderAmounts.join(',')}
-async function review(id,d){await api('/api/admin/orders/'+id+'/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision:d})});loadAdmin();loadMe()}
-async function wd(id,d){await api('/api/admin/withdrawals/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision:d})});loadAdmin();loadMe()}
-async function saveSettings(){let body={bank_name:$('sBank').value,account_holder:$('sHolder').value,account_number:$('sAccount').value,ifsc:$('sIfsc').value,upi_id:$('sUpi').value,support_url:$('sSupport').value,order_amounts:$('sAmounts').value};await api('/api/admin/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});cfg=await api('/api/config');alert('Saved')}
-init();
+}
 </script>
 </body>
 </html>
