@@ -37,6 +37,13 @@ const PORT = process.env.PORT || 3000;
 // Admin can pause new Wingo bets. Round outcomes remain automatically generated.
 let wingoBettingLocked = false;
 
+function normalizePhone(value) {
+  let phone = String(value || '').replace(/[\\s()-]/g, '');
+  if (phone.startsWith('+91')) phone = phone.slice(3);
+  else if (phone.startsWith('91') && phone.length === 12) phone = phone.slice(2);
+  return phone;
+}
+
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');
   return `${salt}:${hash}`;
@@ -215,7 +222,7 @@ async function settleWingo() {
 
 app.post('/api/auth/register', async (req, res) => {
   try {
-    const phone = String(req.body.phone || '').trim();
+    const phone = normalizePhone(req.body.phone);
     const password = String(req.body.password || '');
 
     if (!/^[0-9]{10,15}$/.test(phone) || password.length < 6) {
@@ -278,7 +285,7 @@ app.post('/api/auth/register', async (req, res) => {
 /* LOGIN */
 
 app.post('/api/auth/login', async (req, res) => {
-  const phone = String(req.body.phone || '').trim();
+  const phone = normalizePhone(req.body.phone);
   const password = String(req.body.password || '');
 
   const { data: user } = await db
