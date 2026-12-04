@@ -1,456 +1,485 @@
-import express from "express";
-import multer from "multer";
-import crypto from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import 'dotenv/config';
+import express from 'express';
+import crypto from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
 
 const app = express();
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.static('public'));
 
 const {
   SUPABASE_URL,
   SUPABASE_SERVICE_ROLE_KEY,
   ADMIN_PHONE,
   ADMIN_PASSWORD,
-  SESSION_SECRET,
-  PORT = 10000
+  SESSION_SECRET
 } = process.env;
 
-if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !ADMIN_PHONE || !ADMIN_PASSWORD || !SESSION_SECRET) {
-  throw new Error("Missing required environment variables. Check Render Environment.");
+if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !SESSION_SECRET) {
+  console.error('Missing required environment variables');
+  process.exit(1);
 }
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-  auth: { persistSession: false, autoRefreshToken: false }
-});
+if (SESSION_SECRET.length < 32) {
+  console.error('SESSION_SECRET must be at least 32 characters');
+  process.exit(1);
+}
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    const allowed = ["image/jpeg", "image/png", "image/webp"];
-    cb(allowed.includes(file.mimetype) ? null : new Error("Only JPG, PNG or WEBP images are allowed."), allowed.includes(file.mimetype));
+const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+  auth: {
+    autoRefreshToken: false,
+    persistSession: false
   }
 });
 
-const PACKAGES = [500, 1000, 2000, 4000, 5000];
+const PORT = process.env.PORT || 3000;
 
-function cleanPhone(value) {
-  return String(value || "").replace(/\D/g, "").slice(-10);
-}
-
-function hashPassword(password, salt = crypto.randomBytes(16).toString("hex")) {
-  const hash = crypto.scryptSync(String(password), salt, 64).toString("hex");
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
   return `${salt}:${hash}`;
 }
 
 function verifyPassword(password, stored) {
-  const [salt, expected] = String(stored || "").split(":");
-  if (!salt || !expected) return false;
-  const actual = crypto.scryptSync(String(password), salt, 64);
-  const expectedBuffer = Buffer.from(expected, "hex");
-  return actual.length === expectedBuffer.length && crypto.timingSafeEqual(actual, expectedBuffer);
+  const [salt, hash] = String(stored || '').split(':');
+  if (!salt || !hash) return false;
+
+  const actual = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(hash, 'hex');
+
+  return actual.length === expected.length &&
+    crypto.timingSafeEqual(actual, expected);
 }
 
-function signToken(user) {
-  const payload = Buffer.from(JSON.stringify({
-    id: user.id,
-    phone: user.phone,
-    role: user.role,
-    exp: Date.now() + 7 * 24 * 60 * 60 * 1000
-  })).toString("base64url");
+function sign(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
 
-  const signature = crypto.createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
-  return `${payload}.${signature}`;
+  const signature = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(body)
+    .digest('base64url');
+
+  return `${body}.${signature}`;
 }
 
-function auth(req, res, next) {
+function readToken(token) {
   try {
-    const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-    const [payload, signature] = token.split(".");
+    const [body, signature] = String(token || '').split('.');
 
-    if (!payload || !signature) {
-      return res.status(401).json({ error: "Please login." });
-    }
+    const expected = crypto
+      .createHmac('sha256', SESSION_SECRET)
+      .update(body)
+      .digest();
 
-    const expected = crypto.createHmac("sha256", SESSION_SECRET).update(payload).digest();
-    const actual = Buffer.from(signature, "base64url");
+    const received = Buffer.from(signature, 'base64url');
 
-    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
-      return res.status(401).json({ error: "Invalid session. Please login again." });
-    }
+    if (
+      expected.length !== received.length ||
+      !crypto.timingSafeEqual(expected, received)
+    ) return null;
 
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString());
+    const data = JSON.parse(
+      Buffer.from(body, 'base64url').toString()
+    );
 
-    if (!data.exp || data.exp < Date.now()) {
-      return res.status(401).json({ error: "Session expired. Please login again." });
-    }
+    if (data.exp < Date.now()) return null;
 
-    req.user = data;
-    next();
+    return data;
   } catch {
-    return res.status(401).json({ error: "Invalid session." });
+    return null;
   }
 }
 
-function adminOnly(req, res, next) {
-  if (req.user?.role !== "admin") {
-    return res.status(403).json({ error: "Admin access required." });
+const auth = async (req, res, next) => {
+  const token = (req.headers.authorization || '')
+    .replace(/^Bearer\s+/i, '');
+
+  const data = readToken(token);
+
+  if (!data?.id) {
+    return res.status(401).json({ error: 'Please login again' });
+  }
+
+  const { data: user, error } = await db
+    .from('game_users')
+    .select('id,phone,uid,role,points,created_at')
+    .eq('id', data.id)
+    .maybeSingle();
+
+  if (error || !user) {
+    return res.status(401).json({ error: 'Account not found' });
+  }
+
+  req.user = user;
+  next();
+};
+
+const adminOnly = (req, res, next) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Admin access only' });
   }
   next();
+};
+
+function safeUser(user) {
+  return {
+    id: user.id,
+    phone: user.phone,
+    uid: user.uid,
+    role: user.role,
+    points: Number(user.points || 0)
+  };
 }
 
-async function getUser(id) {
-  const { data, error } = await supabase
-    .from("game_users")
-    .select("id,phone,uid,role,points,created_at")
-    .eq("id", id)
-    .single();
+function periodAt(ms) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(new Date(ms));
 
-  if (error) throw error;
-  return data;
+  const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+
+  return `WG${p.year}${p.month}${p.day}${p.hour}${p.minute}`;
 }
 
-async function addTransaction(userId, delta, type, description) {
-  const { error } = await supabase.from("point_transactions").insert({
-    user_id: userId,
-    delta,
-    type,
-    description
-  });
-
-  if (error) throw error;
+function minuteStart(ms) {
+  return Math.floor(ms / 60000) * 60000;
 }
 
-app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, app: "RAJA GAME API" });
-});
+async function ensureWingoPeriods() {
+  const now = Date.now();
+  const rows = [];
 
-app.post("/api/auth/register", async (req, res) => {
-  try {
-    const phone = cleanPhone(req.body.phone);
-    const password = String(req.body.password || "");
-    const confirmPassword = String(req.body.confirmPassword || "");
+  for (let i = 0; i < 12; i++) {
+    const start = minuteStart(now) + i * 60000;
 
-    if (phone.length !== 10) {
-      return res.status(400).json({ error: "Enter a valid 10-digit mobile number." });
-    }
-
-    if (password.length < 6) {
-      return res.status(400).json({ error: "Password must be at least 6 characters." });
-    }
-
-    if (password !== confirmPassword) {
-      return res.status(400).json({ error: "Passwords do not match." });
-    }
-
-    const isAdmin = phone === cleanPhone(ADMIN_PHONE) && password === ADMIN_PASSWORD;
-
-    const uid = `RJ${Date.now().toString().slice(-7)}${crypto.randomInt(100, 999)}`;
-
-    const { data, error } = await supabase.from("game_users").insert({
-      phone,
-      uid,
-      password_hash: hashPassword(password),
-      role: isAdmin ? "admin" : "user"
-    }).select("id,phone,uid,role,points,created_at").single();
-
-    if (error) {
-      if (error.code === "23505") {
-        return res.status(409).json({ error: "This mobile number is already registered. Please login." });
-      }
-      throw error;
-    }
-
-    return res.json({ token: signToken(data), user: data });
-
-  } catch (error) {
-    console.error("register:", error);
-    return res.status(500).json({ error: "Registration failed. Check server logs." });
-  }
-});
-
-app.post("/api/auth/login", async (req, res) => {
-  try {
-    const phone = cleanPhone(req.body.phone);
-    const password = String(req.body.password || "");
-
-    const { data, error } = await supabase
-      .from("game_users")
-      .select("*")
-      .eq("phone", phone)
-      .single();
-
-    if (error || !data || !verifyPassword(password, data.password_hash)) {
-      return res.status(401).json({ error: "Mobile number or password is incorrect." });
-    }
-
-    if (phone === cleanPhone(ADMIN_PHONE) && password === ADMIN_PASSWORD && data.role !== "admin") {
-      await supabase.from("game_users").update({ role: "admin" }).eq("id", data.id);
-      data.role = "admin";
-    }
-
-    const user = {
-      id: data.id,
-      phone: data.phone,
-      uid: data.uid,
-      role: data.role,
-      points: data.points
-    };
-
-    return res.json({ token: signToken(user), user });
-
-  } catch (error) {
-    console.error("login:", error);
-    return res.status(500).json({ error: "Login failed." });
-  }
-});
-
-app.get("/api/me", auth, async (req, res) => {
-  try {
-    res.json({ user: await getUser(req.user.id) });
-  } catch {
-    res.status(404).json({ error: "Profile not found." });
-  }
-});
-
-app.get("/api/packages", (_req, res) => {
-  res.json({
-    packages: PACKAGES.map(amount => ({ amount, points: amount }))
-  });
-});
-
-app.post("/api/purchases", auth, upload.single("screenshot"), async (req, res) => {
-  try {
-    const amount = Number(req.body.amount);
-    const utr = String(req.body.utr || "").trim().slice(0, 80);
-
-    if (!PACKAGES.includes(amount)) {
-      return res.status(400).json({ error: "Choose a valid points package." });
-    }
-
-    if (utr.length < 6) {
-      return res.status(400).json({ error: "Enter a valid UTR/reference number." });
-    }
-
-    if (!req.file) {
-      return res.status(400).json({ error: "Upload your payment screenshot." });
-    }
-
-    const ext = req.file.mimetype === "image/png"
-      ? "png"
-      : req.file.mimetype === "image/webp" ? "webp" : "jpg";
-
-    const path = `${req.user.id}/${Date.now()}-${crypto.randomBytes(5).toString("hex")}.${ext}`;
-
-    const { error: storageError } = await supabase.storage
-      .from("payment-screenshots")
-      .upload(path, req.file.buffer, {
-        contentType: req.file.mimetype,
-        upsert: false
-      });
-
-    if (storageError) throw storageError;
-
-    const { data, error } = await supabase.from("point_purchases").insert({
-      user_id: req.user.id,
-      amount_inr: amount,
-      points: amount,
-      utr,
-      screenshot_path: path
-    }).select("id,amount_inr,points,utr,status,created_at").single();
-
-    if (error) throw error;
-
-    res.json({
-      purchase: data,
-      message: "Payment proof submitted. Points will be added after admin verification."
-    });
-
-  } catch (error) {
-    console.error("purchase:", error);
-    res.status(500).json({
-      error: "Could not submit payment proof. Check bucket and server logs."
+    rows.push({
+      period: periodAt(start),
+      starts_at: new Date(start).toISOString(),
+      ends_at: new Date(start + 60000).toISOString()
     });
   }
-});
 
-app.get("/api/purchases/mine", auth, async (req, res) => {
-  const { data, error } = await supabase
-    .from("point_purchases")
-    .select("id,amount_inr,points,utr,status,created_at")
-    .eq("user_id", req.user.id)
-    .order("created_at", { ascending: false });
+  const { error } = await db
+    .from('wingo_rounds')
+    .upsert(rows, {
+      onConflict: 'period',
+      ignoreDuplicates: true
+    });
 
-  if (error) {
-    return res.status(500).json({ error: "Could not load purchase history." });
-  }
+  if (error) console.error(error.message);
+}
 
-  res.json({ purchases: data });
-});
+async function settleWingo() {
+  await ensureWingoPeriods();
 
-app.get("/api/transactions", auth, async (req, res) => {
-  const { data, error } = await supabase
-    .from("point_transactions")
-    .select("id,delta,type,description,created_at")
-    .eq("user_id", req.user.id)
-    .order("created_at", { ascending: false })
-    .limit(100);
+  const { data: due } = await db
+    .from('wingo_rounds')
+    .select('period,result_mode,result_number')
+    .eq('completed', false)
+    .lte('ends_at', new Date().toISOString());
 
-  if (error) {
-    return res.status(500).json({ error: "Could not load history." });
-  }
+  for (const round of due || []) {
+    const number =
+      round.result_mode === 'admin' &&
+      round.result_number !== null
+        ? round.result_number
+        : crypto.randomInt(0, 10);
 
-  res.json({ transactions: data });
-});
-
-app.get("/api/admin/purchases", auth, adminOnly, async (_req, res) => {
-  const { data, error } = await supabase
-    .from("point_purchases")
-    .select("id,user_id,amount_inr,points,utr,screenshot_path,status,created_at,game_users(phone,uid)")
-    .eq("status", "PENDING")
-    .order("created_at", { ascending: true });
-
-  if (error) {
-    return res.status(500).json({ error: "Could not load pending requests." });
-  }
-
-  const rows = await Promise.all((data || []).map(async row => {
-    const { data: signed } = await supabase.storage
-      .from("payment-screenshots")
-      .createSignedUrl(row.screenshot_path, 300);
-
-    return { ...row, screenshot_url: signed?.signedUrl || null };
-  }));
-
-  res.json({ purchases: rows });
-});
-
-app.post("/api/admin/purchases/:id/review", auth, adminOnly, async (req, res) => {
-  try {
-    const decision = String(req.body.decision || "").toUpperCase();
-
-    if (!["APPROVED", "REJECTED"].includes(decision)) {
-      return res.status(400).json({ error: "Invalid decision." });
-    }
-
-    const { data: purchase, error: readError } = await supabase
-      .from("point_purchases")
-      .select("*")
-      .eq("id", req.params.id)
-      .single();
-
-    if (readError || !purchase) {
-      return res.status(404).json({ error: "Purchase not found." });
-    }
-
-    if (purchase.status !== "PENDING") {
-      return res.status(409).json({ error: "This request has already been reviewed." });
-    }
-
-    const { data: changed, error: updateError } = await supabase
-      .from("point_purchases")
+    await db
+      .from('wingo_rounds')
       .update({
-        status: decision,
-        reviewed_at: new Date().toISOString(),
-        reviewed_by: req.user.id
+        result_number: number,
+        completed: true
       })
-      .eq("id", purchase.id)
-      .eq("status", "PENDING")
-      .select("id")
+      .eq('period', round.period)
+      .eq('completed', false);
+  }
+}
+
+/* REGISTER */
+
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const phone = String(req.body.phone || '').trim();
+    const password = String(req.body.password || '');
+
+    if (!/^[0-9]{10,15}$/.test(phone) || password.length < 6) {
+      return res.status(400).json({
+        error: 'Valid phone and minimum 6 character password required'
+      });
+    }
+
+    const { data: existing } = await db
+      .from('game_users')
+      .select('id')
+      .eq('phone', phone)
       .maybeSingle();
 
-    if (updateError) throw updateError;
-
-    if (!changed) {
-      return res.status(409).json({ error: "This request was already reviewed." });
+    if (existing) {
+      return res.status(409).json({
+        error: 'Phone number already registered'
+      });
     }
 
-    if (decision === "APPROVED") {
-      const { data: user, error: userError } = await supabase
-        .from("game_users")
-        .select("points")
-        .eq("id", purchase.user_id)
-        .single();
+    const role =
+      ADMIN_PHONE &&
+      ADMIN_PASSWORD &&
+      phone === ADMIN_PHONE &&
+      password === ADMIN_PASSWORD
+        ? 'admin'
+        : 'user';
 
-      if (userError) throw userError;
+    const uid =
+      `RG${crypto.randomInt(100000, 999999)}${Date.now().toString().slice(-3)}`;
 
-      const { error: creditError } = await supabase
-        .from("game_users")
-        .update({ points: Number(user.points) + Number(purchase.points) })
-        .eq("id", purchase.user_id);
-
-      if (creditError) throw creditError;
-
-      await addTransaction(
-        purchase.user_id,
-        Number(purchase.points),
-        "PURCHASE",
-        `Approved points package ₹${purchase.amount_inr}`
-      );
-    }
-
-    res.json({ ok: true, message: `Request ${decision.toLowerCase()}.` });
-
-  } catch (error) {
-    console.error("review:", error);
-    res.status(500).json({ error: "Review failed. Check server logs." });
-  }
-});
-
-app.post("/api/arcade/score", auth, async (req, res) => {
-  try {
-    const game = String(req.body.game || "").toUpperCase();
-    const score = Number(req.body.score);
-
-    if (!["WINGO", "AVIATOR"].includes(game) ||
-        !Number.isSafeInteger(score) ||
-        score < 0 ||
-        score > 1000000) {
-      return res.status(400).json({ error: "Invalid arcade score." });
-    }
-
-    const { data, error } = await supabase
-      .from("arcade_scores")
-      .insert({ user_id: req.user.id, game, score })
-      .select("id,game,score,created_at")
+    const { data, error } = await db
+      .from('game_users')
+      .insert({
+        phone,
+        uid,
+        password_hash: hashPassword(password),
+        role,
+        points: 0
+      })
+      .select('id,phone,uid,role,points')
       .single();
 
-    if (error) throw error;
+    if (error) {
+      return res.status(400).json({ error: error.message });
+    }
 
-    res.json({ score: data });
-
+    res.json({
+      token: sign({
+        id: data.id,
+        exp: Date.now() + 7 * 86400000
+      }),
+      user: safeUser(data)
+    });
   } catch (error) {
-    console.error("arcade score:", error);
-    res.status(500).json({ error: "Could not save score." });
+    res.status(500).json({ error: error.message });
   }
 });
 
-app.get("/api/arcade/scores", auth, async (req, res) => {
-  const { data, error } = await supabase
-    .from("arcade_scores")
-    .select("id,game,score,created_at")
-    .eq("user_id", req.user.id)
-    .order("created_at", { ascending: false })
-    .limit(50);
+/* LOGIN */
 
-  if (error) {
-    return res.status(500).json({ error: "Could not load scores." });
+app.post('/api/auth/login', async (req, res) => {
+  const phone = String(req.body.phone || '').trim();
+  const password = String(req.body.password || '');
+
+  const { data: user } = await db
+    .from('game_users')
+    .select('*')
+    .eq('phone', phone)
+    .maybeSingle();
+
+  if (!user || !verifyPassword(password, user.password_hash)) {
+    return res.status(401).json({
+      error: 'Phone or password is incorrect'
+    });
   }
 
-  res.json({ scores: data });
+  res.json({
+    token: sign({
+      id: user.id,
+      exp: Date.now() + 7 * 86400000
+    }),
+    user: safeUser(user)
+  });
 });
 
-app.use(express.static("public"));
+/* USER */
 
-app.get("*", (_req, res) => {
-  res.send("RAJA GAME API is running. Frontend setup is required.");
+app.get('/api/me', auth, (req, res) => {
+  res.json({ user: safeUser(req.user) });
 });
 
-app.use((error, _req, res, _next) => {
-  console.error(error);
-  res.status(400).json({ error: error.message || "Request failed." });
+app.get('/api/transactions', auth, async (req, res) => {
+  const { data, error } = await db
+    .from('point_transactions')
+    .select('id,delta,type,description,created_at')
+    .eq('user_id', req.user.id)
+    .order('created_at', { ascending: false })
+    .limit(30);
+
+  if (error) return res.status(400).json({ error: error.message });
+
+  res.json({ transactions: data || [] });
+});
+
+/* POINT REQUEST */
+
+app.post('/api/points/request', auth, async (req, res) => {
+  const points = Math.floor(Number(req.body.points));
+
+  if (!Number.isFinite(points) || points < 1 || points > 1000000) {
+    return res.status(400).json({ error: 'Invalid points amount' });
+  }
+
+  const { data, error } = await db
+    .from('point_requests')
+    .insert({
+      user_id: req.user.id,
+      points,
+      note: 'Free practice points request; no payment claimed'
+    })
+    .select('id,points,status,created_at')
+    .single();
+
+  if (error) return res.status(400).json({ error: error.message });
+
+  res.json({
+    request: data,
+    message: 'Request sent. Points are added after admin approval.'
+  });
+});
+
+/* ADMIN REQUESTS */
+
+app.get('/api/admin/point-requests', auth, adminOnly, async (req, res) => {
+  const { data, error } = await db
+    .from('point_requests')
+    .select('id,points,status,note,created_at,user:game_users(phone,uid)')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true });
+
+  if (error) return res.status(400).json({ error: error.message });
+
+  res.json({ requests: data || [] });
+});
+
+app.post('/api/admin/point-requests/:id/review', auth, adminOnly, async (req, res) => {
+  const { data, error } = await db.rpc('admin_review_point_request', {
+    p_request_id: req.params.id,
+    p_admin_id: req.user.id,
+    p_decision: req.body.decision
+  });
+
+  if (error) return res.status(400).json({ error: error.message });
+
+  res.json({ result: data });
+});
+
+app.post('/api/admin/points/grant', auth, adminOnly, async (req, res) => {
+  const { data, error } = await db.rpc('admin_grant_points', {
+    p_user_uid: String(req.body.uid || '').trim(),
+    p_points: Math.floor(Number(req.body.points)),
+    p_admin_id: req.user.id,
+    p_note: String(req.body.note || 'Admin granted free practice points')
+  });
+
+  if (error) return res.status(400).json({ error: error.message });
+
+  res.json({ result: data });
+});
+
+/* WINGO */
+
+app.get('/api/wingo', auth, async (req, res) => {
+  await ensureWingoPeriods();
+  await settleWingo();
+
+  const { data, error } = await db
+    .from('wingo_rounds')
+    .select('*')
+    .order('starts_at', { ascending: false })
+    .limit(30);
+
+  if (error) return res.status(400).json({ error: error.message });
+
+  const now = Date.now();
+
+  const rounds = (data || []).map(round => ({
+    period: round.period,
+    startsAt: round.starts_at,
+    endsAt: round.ends_at,
+    completed: round.completed,
+    adminSet: round.result_mode === 'admin',
+    result: round.completed ? round.result_number : null,
+    remainingMs: Math.max(
+      0,
+      new Date(round.ends_at).getTime() - now
+    )
+  }));
+
+  const current = rounds.find(round =>
+    new Date(round.startsAt).getTime() <= now &&
+    new Date(round.endsAt).getTime() > now
+  ) || rounds[0];
+
+  res.json({ current, rounds });
+});
+
+/* ADMIN WINGO RESULT LOCK */
+
+app.post('/api/admin/wingo/lock', auth, adminOnly, async (req, res) => {
+  const period = String(req.body.period || '');
+  const number = Number(req.body.number);
+
+  if (
+    !/^WG\d{12}$/.test(period) ||
+    !Number.isInteger(number) ||
+    number < 0 ||
+    number > 9
+  ) {
+    return res.status(400).json({
+      error: 'Select a valid period and number 0 to 9'
+    });
+  }
+
+  await ensureWingoPeriods();
+
+  const { data: round } = await db
+    .from('wingo_rounds')
+    .select('*')
+    .eq('period', period)
+    .maybeSingle();
+
+  if (!round) {
+    return res.status(404).json({ error: 'Period not found' });
+  }
+
+  if (
+    round.completed ||
+    new Date(round.ends_at).getTime() <= Date.now()
+  ) {
+    return res.status(400).json({
+      error: 'This period has already ended'
+    });
+  }
+
+  const { error } = await db
+    .from('wingo_rounds')
+    .update({
+      result_number: number,
+      result_mode: 'admin'
+    })
+    .eq('period', period)
+    .eq('completed', false);
+
+  if (error) return res.status(400).json({ error: error.message });
+
+  res.json({
+    ok: true,
+    message: 'Wingo result locked'
+  });
+});
+
+/* HEALTH */
+
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, app: 'RAJA GAME' });
+});
+
+app.get('*', (req, res) => {
+  res.sendFile(process.cwd() + '/public/index.html');
 });
 
 app.listen(PORT, () => {
-  console.log(`RAJA GAME API listening on ${PORT}`);
+  console.log(`RAJA GAME running on ${PORT}`);
 });
+  
