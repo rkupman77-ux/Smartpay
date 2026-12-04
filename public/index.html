@@ -165,7 +165,7 @@ label{font-size:12px;color:#c7c7d1}
   <div class="card">
    <div class="small">GIFT BOX</div>
    <h3>🎁 Daily Gift</h3>
-   <p class="small">Practice rewards may be announced here.</p>
+   <p class="small">Rewards may be announced here.</p>
   </div>
   <div class="card">
    <div class="small">NOTICE</div>
@@ -186,7 +186,7 @@ label{font-size:12px;color:#c7c7d1}
 
  <div class="notice">
   Some Wingo results may be preset by the administrator.
-  This is disclosed practice gameplay, not a random-money game.
+  Admin-locked results are shown openly before the period ends.
  </div>
 </section>
 
@@ -202,7 +202,7 @@ label{font-size:12px;color:#c7c7d1}
   <h3 id="period" style="text-align:center;letter-spacing:1px">Loading…</h3>
   <div id="timer" class="timer">01:00</div>
   <p class="small" style="text-align:center">
-   Result is revealed after the period ends.
+   Automatic result is revealed after the period ends. Admin-locked result is shown above.
   </p>
 
   <div class="balls" id="balls"></div>
@@ -240,8 +240,7 @@ label{font-size:12px;color:#c7c7d1}
  </div>
 
  <div class="notice">
-  Admin-set periods are used only for disclosed practice play.
-  The selected result remains hidden until the period finishes.
+  Admin-locked numbers are displayed openly before the period ends.
  </div>
 
  <div id="wingoAdmin" class="card hidden">
@@ -280,7 +279,7 @@ label{font-size:12px;color:#c7c7d1}
  </div>
 
  <div class="notice">
-  Aviator uses an automatic crash animation for practice only.
+  Aviator uses an automatic crash animation.
   No cash betting or cash-out.
  </div>
 </section>
@@ -746,7 +745,7 @@ async function loadTransactions() {
  }
 }
 
-/* AVIATOR AUTOMATIC CRASH PRACTICE */
+/* AVIATOR AUTOMATIC CRASH GAME */
 
 function aviatorAction() {
  if (aviatorRunning) return;
