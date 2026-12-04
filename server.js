@@ -491,6 +491,149 @@ app.post('/api/wingo/bets', auth, async (req, res) => {
   res.json({ ok: true, bet: data });
 });
 
+
+/* AVIATOR — shared server-authoritative points game */
+function aviatorMultiplierAt(round, nowMs = Date.now()) {
+  const elapsed = Math.max(0, (nowMs - new Date(round.starts_at).getTime()) / 1000);
+  return Math.min(
+    Number(round.crash_multiplier),
+    Math.max(1, 1 + 0.42 * elapsed + 0.055 * elapsed * elapsed)
+  );
+}
+
+async function getOrCreateAviatorRound() {
+  const { data: latest, error } = await db
+    .from('aviator_rounds')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+
+  if (latest && latest.status !== 'crashed') return latest;
+  if (latest?.status === 'crashed' &&
+      Date.now() - new Date(latest.crashed_at || latest.created_at).getTime() < 5000) {
+    return latest;
+  }
+
+  const startsAt = Date.now() + 8000;
+  const crashMultiplier = crypto.randomInt(110, 601) / 100;
+  const seconds = (-0.42 + Math.sqrt(0.42 * 0.42 + 4 * 0.055 * (crashMultiplier - 1))) / (2 * 0.055);
+  const crashAt = startsAt + Math.max(100, seconds * 1000);
+  const { data: created, error: insertError } = await db
+    .from('aviator_rounds')
+    .insert({
+      status: 'betting',
+      starts_at: new Date(startsAt).toISOString(),
+      crash_at: new Date(crashAt).toISOString(),
+      crash_multiplier: crashMultiplier
+    })
+    .select('*')
+    .single();
+
+  if (insertError) {
+    // A concurrent request may have created the next shared round.
+    const { data: active } = await db.from('aviator_rounds')
+      .select('*').in('status', ['betting', 'flying'])
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (active) return active;
+    throw insertError;
+  }
+  return created;
+}
+
+async function advanceAviatorRound(round) {
+  const now = Date.now();
+  if (round.status === 'betting' && now >= new Date(round.starts_at).getTime()) {
+    const { error } = await db.from('aviator_rounds')
+      .update({ status: 'flying' }).eq('id', round.id).eq('status', 'betting');
+    if (error) throw error;
+  }
+  if (round.status !== 'crashed' && now >= new Date(round.crash_at).getTime()) {
+    const { error } = await db.rpc('aviator_crash_round', { p_round_id: round.id });
+    if (error) throw error;
+  }
+  const { data, error } = await db.from('aviator_rounds')
+    .select('*').eq('id', round.id).single();
+  if (error) throw error;
+  return data;
+}
+
+app.get('/api/aviator', auth, async (req, res) => {
+  try {
+    let round = await getOrCreateAviatorRound();
+    round = await advanceAviatorRound(round);
+    const now = Date.now();
+    const multiplier = round.status === 'crashed'
+      ? Number(round.crash_multiplier)
+      : round.status === 'flying' ? aviatorMultiplierAt(round, now) : 1;
+
+    const { data: myBet, error: betError } = await db.from('aviator_bets')
+      .select('id,amount,status,cashout_multiplier,payout')
+      .eq('round_id', round.id).eq('user_id', req.user.id)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (betError) throw betError;
+
+    res.json({
+      round: {
+        id: round.id,
+        status: round.status,
+        startsAt: round.starts_at,
+        crashAt: round.crash_at,
+        crashMultiplier: Number(round.crash_multiplier),
+        multiplier: Number(multiplier.toFixed(2)),
+        bettingMs: Math.max(0, new Date(round.starts_at).getTime() - now)
+      },
+      myBet: myBet || null
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/aviator/bets', auth, async (req, res) => {
+  try {
+    let round = await getOrCreateAviatorRound();
+    round = await advanceAviatorRound(round);
+    const amount = Math.floor(Number(req.body.amount));
+    const { data, error } = await db.rpc('aviator_place_bet', {
+      p_user_id: req.user.id,
+      p_round_id: round.id,
+      p_amount: amount
+    });
+    if (error) return res.status(400).json({ error: error.message });
+    res.json({ ok: true, bet: data });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/aviator/cashout', auth, async (req, res) => {
+  try {
+    const betId = String(req.body.betId || '');
+    if (!/^[0-9a-f-]{36}$/i.test(betId)) {
+      return res.status(400).json({ error: 'Active bet not found' });
+    }
+    const { data, error } = await db.rpc('aviator_cashout', {
+      p_user_id: req.user.id,
+      p_bet_id: betId
+    });
+    if (error) return res.status(400).json({ error: error.message });
+    res.json({ ok: true, result: data });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/aviator/history', auth, async (req, res) => {
+  const { data, error } = await db.from('aviator_bets')
+    .select('id,round_id,amount,status,cashout_multiplier,payout,created_at,round:aviator_rounds(crash_multiplier)')
+    .eq('user_id', req.user.id)
+    .order('created_at', { ascending: false }).limit(50);
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({ bets: data || [] });
+});
+
 /* HEALTH */
 
 app.get('/api/health', (req, res) => {
