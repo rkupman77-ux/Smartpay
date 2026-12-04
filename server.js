@@ -528,7 +528,7 @@ app.get('/api/health', (req, res) => {
   res.json({ ok: true, app: 'RAJA GAME' });
 });
 
-app.get('*', (req, res) => {
+app.get('/{*splat}', (req, res) => {
   res.sendFile(process.cwd() + '/public/index.html');
 });
 
