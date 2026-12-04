@@ -701,7 +701,8 @@ async function loadBetHistory() {
   const recentWin = (data.bets || []).find(bet => bet.status === 'won' && Date.now() - new Date(bet.settled_at || bet.created_at).getTime() < 120000);
   const banner = document.getElementById('wingoWinBanner');
   if (banner) {
-   if (recentWin) { banner.style.display = 'block'; banner.innerHTML = 'YOU WON 2X<small>+' + Number(recentWin.payout).toLocaleString('en-IN') + ' POINTS</small>'; }
+   if (recentWin) { banner.style.display = 'block'; const winRate = recentWin.bet_type === 'number' ? '9X' : '2X';
+    banner.innerHTML = 'YOU WON ' + winRate + '<small>+' + Number(recentWin.payout).toLocaleString('en-IN') + ' POINTS</small>'; }
    else { banner.style.display = 'none'; banner.textContent = ''; }
   }
  } catch (error) {
