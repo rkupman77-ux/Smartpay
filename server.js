@@ -579,7 +579,6 @@ app.get('/api/aviator', auth, async (req, res) => {
         id: round.id,
         status: round.status,
         startsAt: round.starts_at,
-        crashAt: round.crash_at,
         crashMultiplier: round.status === 'crashed' ? Number(round.crash_multiplier) : null,
         multiplier: Number(multiplier.toFixed(2)),
         bettingMs: Math.max(0, new Date(round.starts_at).getTime() - now)
