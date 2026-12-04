@@ -111,6 +111,16 @@ label{font-size:12px;color:#c7c7d1}
 }
 .win-banner{display:none;background:linear-gradient(120deg,#145c3b,#0c3328);border:2px solid #20d58b;color:#d7ffeb;border-radius:14px;padding:16px;text-align:center;font-weight:950;font-size:22px;margin:12px 0;box-shadow:0 0 22px #12c77a44}
 .win-banner small{display:block;font-size:14px;font-weight:700;margin-top:5px}
+.wingo-win-banner{
+ position:relative;z-index:5;transform:scale(1.06);
+ font-size:29px;padding:22px 14px;
+ border-width:3px;
+ animation:wingoWinPop .35s ease-out,wingoWinGlow 1s ease-in-out infinite alternate;
+}
+.wingo-win-banner small{font-size:17px}
+@keyframes wingoWinPop{from{transform:scale(.88);opacity:.25}to{transform:scale(1.06);opacity:1}}
+@keyframes wingoWinGlow{from{box-shadow:0 0 16px #12c77a55}to{box-shadow:0 0 34px #20d58b99}}
+
 .toast{
  position:fixed;top:70px;left:50%;transform:translateX(-50%);
  background:#333;padding:11px 16px;border-radius:12px;
@@ -236,7 +246,7 @@ label{font-size:12px;color:#c7c7d1}
   <div id="myWingoBets" class="small" style="margin-top:10px">Your bets will appear here.</div>
  </div>
 
- <div id="wingoWinBanner" class="win-banner"></div>
+ <div id="wingoWinBanner" class="win-banner wingo-win-banner"></div>
 
  <div class="card">
   <h3>Bet History</h3>
@@ -397,6 +407,8 @@ let aviatorRoundState = null;
 let aviatorMyBet = null;
 let aviatorHistoryKey = '';
 let selectedWingoBet = null;
+let wingoWinBannerTimer = null;
+let lastWingoWinBannerId = '';
 
 const api = async (path, method = 'GET', body = null) => {
  const response = await fetch('/api' + path, {
@@ -698,12 +710,21 @@ async function loadBetHistory() {
     <b>${bet.status === 'won' ? 'WON · +' + bet.payout : bet.status === 'lost' ? 'LOST' : 'PENDING'}</b>
    </div>
   `).join('') || '<p class="small">No previous bets yet.</p>';
-  const recentWin = (data.bets || []).find(bet => bet.status === 'won' && Date.now() - new Date(bet.settled_at || bet.created_at).getTime() < 120000);
+  const recentWin = (data.bets || []).find(bet =>
+   bet.status === 'won' &&
+   Date.now() - new Date(bet.settled_at || bet.created_at).getTime() < 15000
+  );
   const banner = document.getElementById('wingoWinBanner');
-  if (banner) {
-   if (recentWin) { banner.style.display = 'block'; const winRate = recentWin.bet_type === 'number' ? '9X' : '2X';
-    banner.innerHTML = 'YOU WON ' + winRate + '<small>+' + Number(recentWin.payout).toLocaleString('en-IN') + ' POINTS</small>'; }
-   else { banner.style.display = 'none'; banner.textContent = ''; }
+  if (banner && recentWin && recentWin.id !== lastWingoWinBannerId) {
+   lastWingoWinBannerId = recentWin.id;
+   clearTimeout(wingoWinBannerTimer);
+   const winRate = recentWin.bet_type === 'number' ? '9X' : '2X';
+   banner.innerHTML = '🎉 YOU WON ' + winRate + '<small>+' + Number(recentWin.payout).toLocaleString('en-IN') + ' POINTS</small>';
+   banner.style.display = 'block';
+   wingoWinBannerTimer = setTimeout(() => {
+    banner.style.display = 'none';
+    banner.textContent = '';
+   }, 5000);
   }
  } catch (error) {
   const target = document.getElementById('betHistory');
