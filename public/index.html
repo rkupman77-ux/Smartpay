@@ -134,7 +134,7 @@ label{font-size:12px;color:#c7c7d1}
   <p class="small">Play with non-cash points.</p>
 
   <label>Mobile Number</label>
-  <input id="phone" inputmode="numeric" maxlength="15" placeholder="Enter mobile number">
+  <input id="phone" type="tel" inputmode="tel" maxlength="18" autocomplete="tel" placeholder="Enter 10-digit mobile number">
 
   <label>Password</label>
   <input id="password" type="password" placeholder="Minimum 6 characters">
@@ -347,7 +347,7 @@ label{font-size:12px;color:#c7c7d1}
   <button class="wide secondary" onclick="loadTransactions()">Point History</button>
   <div id="transactions"></div>
 
-  <button class="wide" style="margin-top:15px" onclick="logout()">Logout</button>
+  <button class="wide" style="margin-top:15px" onclick="logout()">Logout / Switch Account / Create Account</button>
  </div>
 </section>
 
@@ -423,10 +423,17 @@ function toast(message) {
  setTimeout(() => element.style.display = 'none', 2600);
 }
 
+function normalizeMobileInput(value) {
+  let phone = String(value || '').replace(/[\\s()-]/g, '');
+  if (phone.startsWith('+91')) phone = phone.slice(3);
+  else if (phone.startsWith('91') && phone.length === 12) phone = phone.slice(2);
+  return phone;
+}
+
 async function login() {
  try {
   const data = await api('/auth/login', 'POST', {
-   phone: document.getElementById('phone').value,
+   phone: normalizeMobileInput(document.getElementById('phone').value),
    password: document.getElementById('password').value
   });
   setSession(data);
@@ -436,7 +443,7 @@ async function login() {
 }
 
 async function register() {
- const phone = document.getElementById('phone').value.trim();
+ const phone = normalizeMobileInput(document.getElementById('phone').value);
  const password = document.getElementById('password').value;
  if (!/^[0-9]{10,15}$/.test(phone)) {
   toast('Enter a valid mobile number (10–15 digits)');
