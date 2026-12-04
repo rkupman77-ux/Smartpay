@@ -230,8 +230,19 @@ label{font-size:12px;color:#c7c7d1}
  </div>
 
  <div class="card">
+  <h3>Bet History</h3>
+  <div id="betHistory"><p class="small">Your previous bets will appear here.</p></div>
+ </div>
+
+ <div class="card">
   <h3>Period History</h3>
   <div id="wingoHistory"></div>
+ </div>
+
+ <div id="wingoLockPanel" class="card hidden">
+  <h3>Game Lock Control</h3>
+  <p class="small">Pause or resume new Wingo bets. Results remain automatically generated.</p>
+  <button id="wingoLockButton" class="wide secondary" onclick="toggleWingoLock()">Loading lock status…</button>
  </div>
 
 </section>
@@ -463,6 +474,7 @@ async function openApp() {
   updateUser();
 
   if (me.role === 'admin') {
+   document.getElementById('wingoLockPanel')?.classList.remove('hidden');
    // The old Wingo admin panel is not present in this version.
    // Keep admin permissions and the existing points-review tools working.
    const wingoAdminPanel = document.getElementById('wingoAdmin');
@@ -473,6 +485,7 @@ async function openApp() {
   }
 
   await refreshWingo();
+  await loadBetHistory();
 
   if (me.role === 'admin') {
    await loadRequests();
@@ -560,6 +573,18 @@ async function refreshWingo() {
   const current = data.current;
 
   if (!current) return;
+  if (me?.role === 'admin') {
+   const lockButton = document.getElementById('wingoLockButton');
+   if (lockButton) {
+    lockButton.textContent = data.bettingLocked ? 'Unlock Wingo Bets' : 'Lock Wingo Bets';
+    lockButton.className = 'wide ' + (data.bettingLocked ? 'green' : 'secondary');
+   }
+  }
+  const betButton = document.querySelector('#wingoBetCard button.wide');
+  if (betButton) {
+   betButton.disabled = !!data.bettingLocked;
+   betButton.textContent = data.bettingLocked ? 'Bets Locked' : 'Place Bet';
+  }
 
   document.getElementById('period').textContent = current.period;
   const betCard = document.getElementById('wingoBetCard');
