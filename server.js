@@ -627,7 +627,7 @@ app.post('/api/aviator/cashout', auth, async (req, res) => {
 
 app.get('/api/aviator/history', auth, async (req, res) => {
   const { data, error } = await db.from('aviator_bets')
-    .select('id,round_id,amount,status,cashout_multiplier,payout,created_at,settled_at,round:aviator_rounds(crash_multiplier)')
+    .select('id,round_id,amount,status,cashout_multiplier,payout,created_at,settled_at')
     .eq('user_id', req.user.id)
     .order('created_at', { ascending: false }).limit(50);
   if (error) return res.status(400).json({ error: error.message });
