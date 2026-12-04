@@ -190,7 +190,7 @@ async function settleWingo() {
         ? round.result_number
         : crypto.randomInt(0, 10);
 
-    await db
+    const { error: settleError } = await db
       .from('wingo_rounds')
       .update({
         result_number: number,
@@ -198,6 +198,17 @@ async function settleWingo() {
       })
       .eq('period', round.period)
       .eq('completed', false);
+
+    if (settleError) {
+      console.error('Wingo result update failed:', settleError.message);
+      continue;
+    }
+
+    const { error: payoutError } = await db.rpc('settle_wingo_bets', {
+      p_period: round.period,
+      p_result_number: number
+    });
+    if (payoutError) console.error('Wingo bet settlement failed:', payoutError.message);
   }
 }
 
@@ -399,7 +410,7 @@ app.get('/api/wingo', auth, async (req, res) => {
     endsAt: round.ends_at,
     completed: round.completed,
     adminSet: round.result_mode === 'admin',
-    result: round.completed ? round.result_number : null,
+    result: (round.completed || round.result_mode === 'admin') ? round.result_number : null,
     remainingMs: Math.max(
       0,
       new Date(round.ends_at).getTime() - now
@@ -411,7 +422,49 @@ app.get('/api/wingo', auth, async (req, res) => {
     new Date(round.endsAt).getTime() > now
   ) || rounds[0];
 
-  res.json({ current, rounds });
+  const { data: myBets, error: betsError } = await db
+    .from('wingo_bets')
+    .select('id,period,bet_type,selection,amount,status,payout')
+    .eq('user_id', req.user.id)
+    .eq('period', current.period)
+    .order('created_at', { ascending: true });
+
+  if (betsError) return res.status(400).json({ error: betsError.message });
+
+  res.json({ current, rounds, myBets: myBets || [] });
+});
+
+/* PLACE WINGO POINTS BET */
+app.post('/api/wingo/bets', auth, async (req, res) => {
+  const period = String(req.body.period || '');
+  const betType = String(req.body.betType || '');
+  const selection = req.body.selection;
+  const amount = Math.floor(Number(req.body.amount));
+
+  if (!/^WG\d{12}$/.test(period) ||
+      !['color', 'number'].includes(betType) ||
+      !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) {
+    return res.status(400).json({ error: 'Invalid bet details' });
+  }
+
+  if (betType === 'color' && !['red', 'green', 'violet'].includes(String(selection))) {
+    return res.status(400).json({ error: 'Choose Red, Green or Violet' });
+  }
+  if (betType === 'number' &&
+      (!Number.isInteger(Number(selection)) || Number(selection) < 0 || Number(selection) > 9)) {
+    return res.status(400).json({ error: 'Choose a number from 0 to 9' });
+  }
+
+  const { data, error } = await db.rpc('place_wingo_bet', {
+    p_user_id: req.user.id,
+    p_period: period,
+    p_bet_type: betType,
+    p_selection: String(selection),
+    p_amount: amount
+  });
+
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({ ok: true, bet: data });
 });
 
 /* ADMIN WINGO RESULT LOCK */
