@@ -220,6 +220,11 @@ label{font-size:12px;color:#c7c7d1}
    <button class="secondary" onclick="chooseWingoBet('color','green')">🟢 Green</button>
    <button class="secondary" onclick="chooseWingoBet('color','violet')">🟣 Violet</button>
   </div>
+  <label style="display:block;margin-top:12px">Big / Small</label>
+  <div class="grid" id="wingoSizeChoices">
+   <button class="secondary" onclick="chooseWingoBet('size','big')">BIG (5–9)</button>
+   <button class="secondary" onclick="chooseWingoBet('size','small')">SMALL (0–4)</button>
+  </div>
   <label style="display:block;margin-top:12px">Choose Number</label>
   <div class="grid" id="wingoNumberChoices">
    <button class="secondary" onclick="chooseWingoBet('number','0')">0</button><button class="secondary" onclick="chooseWingoBet('number','1')">1</button><button class="secondary" onclick="chooseWingoBet('number','2')">2</button><button class="secondary" onclick="chooseWingoBet('number','3')">3</button><button class="secondary" onclick="chooseWingoBet('number','4')">4</button><button class="secondary" onclick="chooseWingoBet('number','5')">5</button><button class="secondary" onclick="chooseWingoBet('number','6')">6</button><button class="secondary" onclick="chooseWingoBet('number','7')">7</button><button class="secondary" onclick="chooseWingoBet('number','8')">8</button><button class="secondary" onclick="chooseWingoBet('number','9')">9</button>
@@ -441,21 +446,31 @@ async function login() {
 }
 
 async function register() {
+ const status = document.getElementById('authStatus');
  const phone = normalizeMobileInput(document.getElementById('phone').value);
  const password = document.getElementById('password').value;
  if (!/^[0-9]{10,15}$/.test(phone)) {
-  toast('Enter a valid mobile number (10–15 digits)');
+  const message = 'Mobile number mein 10–15 digits daalo.';
+  if (status) status.textContent = message;
+  toast(message);
+  document.getElementById('phone').focus();
   return;
  }
  if (password.length < 6) {
-  toast('Password must be at least 6 characters');
+  const message = 'Password kam se kam 6 characters ka hona chahiye.';
+  if (status) status.textContent = message;
+  toast(message);
+  document.getElementById('password').focus();
   return;
  }
+ if (status) status.textContent = 'Account ban raha hai…';
  try {
   const data = await api('/auth/register', 'POST', { phone, password });
-  if (!data?.token || !data?.user) throw new Error('Account created response was incomplete. Please try Login.');
+  if (!data?.token || !data?.user) throw new Error('Registration response incomplete. Login karke dekhein.');
+  if (status) status.textContent = 'Account ban gaya. App khul raha hai…';
   setSession(data);
  } catch (error) {
+  if (status) status.textContent = error.message;
   toast(error.message);
  }
 }
@@ -537,6 +552,14 @@ function showPage(id) {
  });
 
  if (id === 'wingo') refreshWingo();
+ if (id === 'aviator') {
+  clearInterval(aviatorPollInterval);
+  refreshAviator();
+  aviatorPollInterval = setInterval(refreshAviator, 650);
+ } else {
+  clearInterval(aviatorPollInterval);
+  aviatorPollInterval = null;
+ }
  if (id === 'deposit' && me?.role === 'admin') loadRequests();
 }
 
