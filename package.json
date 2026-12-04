@@ -6,12 +6,9 @@
   "scripts": {
     "start": "node server.js"
   },
-  "engines": {
-    "node": ">=20"
-  },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
-    "express": "^4.21.2",
-    "multer": "^1.4.5-lts.1"
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
   }
 }
