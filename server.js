@@ -184,11 +184,7 @@ async function settleWingo() {
     .lte('ends_at', new Date().toISOString());
 
   for (const round of due || []) {
-    const number =
-      round.result_mode === 'admin' &&
-      round.result_number !== null
-        ? round.result_number
-        : crypto.randomInt(0, 10);
+    const number = crypto.randomInt(0, 10);
 
     const { error: payoutError } = await db.rpc('settle_wingo_bets', {
       p_period: round.period,
@@ -409,8 +405,7 @@ app.get('/api/wingo', auth, async (req, res) => {
     startsAt: round.starts_at,
     endsAt: round.ends_at,
     completed: round.completed,
-    adminSet: round.result_mode === 'admin',
-    result: (round.completed || round.result_mode === 'admin') ? round.result_number : null,
+    result: round.completed ? round.result_number : null,
     remainingMs: Math.max(
       0,
       new Date(round.ends_at).getTime() - now
@@ -465,61 +460,6 @@ app.post('/api/wingo/bets', auth, async (req, res) => {
 
   if (error) return res.status(400).json({ error: error.message });
   res.json({ ok: true, bet: data });
-});
-
-/* ADMIN WINGO RESULT LOCK */
-
-app.post('/api/admin/wingo/lock', auth, adminOnly, async (req, res) => {
-  const period = String(req.body.period || '');
-  const number = Number(req.body.number);
-
-  if (
-    !/^WG\d{12}$/.test(period) ||
-    !Number.isInteger(number) ||
-    number < 0 ||
-    number > 9
-  ) {
-    return res.status(400).json({
-      error: 'Select a valid period and number 0 to 9'
-    });
-  }
-
-  await ensureWingoPeriods();
-
-  const { data: round } = await db
-    .from('wingo_rounds')
-    .select('*')
-    .eq('period', period)
-    .maybeSingle();
-
-  if (!round) {
-    return res.status(404).json({ error: 'Period not found' });
-  }
-
-  if (
-    round.completed ||
-    new Date(round.ends_at).getTime() <= Date.now()
-  ) {
-    return res.status(400).json({
-      error: 'This period has already ended'
-    });
-  }
-
-  const { error } = await db
-    .from('wingo_rounds')
-    .update({
-      result_number: number,
-      result_mode: 'admin'
-    })
-    .eq('period', period)
-    .eq('completed', false);
-
-  if (error) return res.status(400).json({ error: error.message });
-
-  res.json({
-    ok: true,
-    message: 'Wingo result locked'
-  });
 });
 
 /* HEALTH */
