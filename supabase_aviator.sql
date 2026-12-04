@@ -12,7 +12,7 @@ create table if not exists public.aviator_rounds (
 );
 
 create unique index if not exists aviator_one_active_round
-  on public.aviator_rounds ((status))
+  on public.aviator_rounds ((true))
   where status in ('betting','flying');
 
 create table if not exists public.aviator_bets (
@@ -31,6 +31,9 @@ create index if not exists idx_aviator_bets_user_created
   on public.aviator_bets(user_id, created_at desc);
 create index if not exists idx_aviator_bets_round_status
   on public.aviator_bets(round_id, status);
+
+alter table public.aviator_rounds enable row level security;
+alter table public.aviator_bets enable row level security;
 
 create or replace function public.aviator_place_bet(
   p_user_id uuid, p_round_id uuid, p_amount bigint
