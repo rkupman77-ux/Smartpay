@@ -198,7 +198,7 @@ label{font-size:12px;color:#c7c7d1}
   <h3 id="period" style="text-align:center;letter-spacing:1px">Loading…</h3>
   <div id="timer" class="timer">01:00</div>
   <p class="small" style="text-align:center">
-   Admin-controlled game. The upcoming result may be set before the round starts; everyone sees it after the round ends.
+   Result is generated automatically and revealed after the period ends.
   </p>
 
   <div class="balls" id="balls"></div>
@@ -243,20 +243,6 @@ label{font-size:12px;color:#c7c7d1}
   <h3>Game Lock Control</h3>
   <p class="small">Pause or resume new Wingo bets. Results remain automatically generated.</p>
   <button id="wingoLockButton" class="wide secondary" onclick="toggleWingoLock()">Loading lock status…</button>
- </div>
-
- <div id="wingoAdminResultPanel" class="card hidden">
-  <h3>Upcoming Round Result Control</h3>
-  <p id="wingoAdminNextRound" class="small">Loading next round…</p>
-  <label>Set result for next upcoming round (0–9)</label>
-  <select id="wingoAdminResult">
-   <option value="">Choose result</option>
-   <option value="0">0</option><option value="1">1</option><option value="2">2</option>
-   <option value="3">3</option><option value="4">4</option><option value="5">5</option>
-   <option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option>
-  </select>
-  <button id="wingoAdminSetResultButton" class="wide" onclick="setUpcomingWingoResult()">Lock Result for Upcoming Round</button>
-  <p class="small">Result can only be set before the round starts and cannot be changed. If no result is set, the system generates one automatically.</p>
  </div>
 
 </section>
@@ -588,20 +574,6 @@ async function refreshWingo() {
 
   if (!current) return;
   if (me?.role === 'admin') {
-   const adminPanel = document.getElementById('wingoAdminResultPanel');
-   if (adminPanel) adminPanel.classList.remove('hidden');
-   const nextLabel = document.getElementById('wingoAdminNextRound');
-   const setButton = document.getElementById('wingoAdminSetResultButton');
-   if (nextLabel && data.nextRound) {
-    nextLabel.textContent = 'Next period: ' + data.nextRound.period +
-      (data.nextRound.adminResultSet ? ' · Result already locked: ' + data.nextRound.adminResultNumber : ' · No result locked yet');
-   } else if (nextLabel) {
-    nextLabel.textContent = 'No upcoming round available yet. Refresh in a moment.';
-   }
-   if (setButton) {
-    setButton.disabled = !data.nextRound || data.nextRound.adminResultSet;
-    setButton.textContent = data.nextRound?.adminResultSet ? 'Result Already Locked' : 'Lock Result for Upcoming Round';
-   }
    const lockButton = document.getElementById('wingoLockButton');
    if (lockButton) {
     lockButton.textContent = data.bettingLocked ? 'Unlock Wingo Bets' : 'Lock Wingo Bets';
@@ -699,22 +671,6 @@ async function loadBetHistory() {
  } catch (error) {
   const target = document.getElementById('betHistory');
   if (target) target.textContent = error.message;
- }
-}
-
-async function setUpcomingWingoResult() {
- try {
-  const result = Number(document.getElementById('wingoAdminResult').value);
-  if (!Number.isInteger(result) || result < 0 || result > 9) {
-   throw new Error('Choose a result from 0 to 9');
-  }
-  const period = document.getElementById('wingoAdminNextRound').textContent.match(/WG\d{12}/)?.[0] || '';
-  const data = await api('/admin/wingo/result', 'POST', { period, result });
-  toast(data.message || 'Upcoming round result locked');
-  document.getElementById('wingoAdminResult').value = '';
-  await refreshWingo();
- } catch (error) {
-  toast(error.message);
  }
 }
 
