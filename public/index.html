@@ -1,474 +1,736 @@
-<!doctype html>
-<html lang="hi">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#b51220">
-  <title>RAJA GAME</title>
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;background:#100d0e;color:#fff;font-family:Arial,sans-serif}
-    header{background:linear-gradient(120deg,#79000b,#d51e2b);padding:22px 16px;text-align:center}
-    header h1{margin:0;font-size:30px;letter-spacing:2px}
-    header p{margin:7px 0 0;color:#ffe1e1}
-    main{max-width:760px;margin:18px auto;padding:0 14px}
-    .panel{background:#21191b;border:1px solid #553037;border-radius:14px;padding:16px;margin:14px 0}
-    h2{margin:0 0 14px;color:#ffd36a;font-size:20px}
-    input,select,button{width:100%;padding:13px;border-radius:9px;border:1px solid #70545a;background:#130f10;color:#fff;margin:6px 0;font-size:15px}
-    button{background:#bd1725;border:0;font-weight:bold;cursor:pointer}
-    button.secondary{background:#47383b}
-    button:disabled{opacity:.5}
-    .row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-    .muted{color:#c6b8ba;font-size:13px}
-    .hidden{display:none!important}
-    .balance{font-size:32px;color:#ffd36a;font-weight:bold}
-    .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-    .tabs button{font-size:13px;padding:10px}
-    .card{background:#302326;padding:12px;border-radius:10px;margin:8px 0}
-    .notice{color:#ffd36a;min-height:20px;white-space:pre-wrap}
-    .danger{color:#ff9da4}
-    .ok{color:#9ef0b0}
-    a{color:#ffd36a}
-    .gamebox{background:#120f10;border-radius:12px;padding:16px;text-align:center}
-    @media(max-width:480px){
-      .row{grid-template-columns:1fr}
-      .tabs{grid-template-columns:repeat(2,1fr)}
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#101014">
+<title>RAJA GAME</title>
+<style>
+:root{
+ --bg:#0b0b10;--panel:#17171f;--red:#ff394d;
+ --green:#14c784;--gold:#ffc857;--muted:#9b9baa;
+ --line:#30303b;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;background:var(--bg);color:#fff;
+ font:15px system-ui,Arial,sans-serif;padding-bottom:82px
+}
+header{
+ position:sticky;top:0;z-index:5;background:#111118ed;
+ border-bottom:1px solid var(--line);padding:14px 16px;
+ display:flex;align-items:center;justify-content:space-between
+}
+.logo{font-weight:950;letter-spacing:1.5px;font-size:20px}
+.logo b{color:var(--red)}
+.pill{
+ background:#282833;border:1px solid #3b3b48;
+ padding:7px 11px;border-radius:20px;font-size:12px;color:#ddd
+}
+main{max-width:720px;margin:auto;padding:15px}
+.page{display:none}
+.page.active{display:block}
+.card{
+ background:linear-gradient(145deg,#1b1b25,#14141c);
+ border:1px solid var(--line);border-radius:17px;
+ padding:16px;margin:12px 0;box-shadow:0 8px 22px #0003
+}
+.balance{
+ background:linear-gradient(120deg,#7b1423,#32131d 65%,#1c1821);
+ border:1px solid #8e2939
+}
+.small{color:var(--muted);font-size:12px}
+.big{font-size:32px;font-weight:900;margin:5px 0}
+.row{display:flex;gap:10px;align-items:center}
+.between{justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+button,input,select{font:inherit}
+button{
+ border:0;border-radius:11px;padding:12px 14px;
+ background:var(--red);color:white;font-weight:800;cursor:pointer
+}
+button.secondary{background:#30303c}
+button.green{background:#0e9f70}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{
+ width:100%;padding:12px;background:#101018;
+ border:1px solid #3b3b48;color:white;border-radius:10px;
+ margin:6px 0 12px
+}
+label{font-size:12px;color:#c7c7d1}
+.wide{width:100%}
+.notice{
+ border-left:3px solid var(--gold);padding:10px 12px;
+ background:#292416;border-radius:8px;color:#ffe5a2;font-size:13px
+}
+.nav{
+ position:fixed;bottom:0;left:0;right:0;background:#15151d;
+ border-top:1px solid var(--line);display:flex;
+ justify-content:space-around;padding:8px 3px calc(8px + env(safe-area-inset-bottom));
+ z-index:10
+}
+.nav button{
+ background:transparent;color:#aaa;padding:7px 5px;
+ font-size:11px;display:flex;flex-direction:column;
+ align-items:center;gap:3px;min-width:58px
+}
+.nav button.active{color:white}
+.nav strong{font-size:19px}
+.auth{max-width:420px;margin:8vh auto;padding:18px}
+.hidden{display:none!important}
+.timer{
+ font-size:42px;font-weight:950;color:var(--gold);
+ text-align:center;font-variant-numeric:tabular-nums
+}
+.balls{
+ display:grid;grid-template-columns:repeat(5,1fr);
+ gap:9px;margin:14px 0
+}
+.ball{
+ border-radius:50%;aspect-ratio:1;background:#292934;
+ display:grid;place-items:center;font-size:20px;
+ font-weight:900;border:2px solid #484855
+}
+.ball.red{background:#c82037}
+.ball.green{background:#078d60}
+.ball.violet{background:#7627a8}
+.history{
+ display:flex;justify-content:space-between;
+ padding:10px 0;border-bottom:1px solid var(--line);
+ font-size:13px;gap:8px
+}
+.plane{
+ height:130px;border-radius:14px;
+ background:radial-gradient(ellipse at 70% 100%,#43202c,#171722 60%);
+ display:grid;place-items:center;overflow:hidden;
+ font-size:54px;animation:float 1.4s ease-in-out infinite alternate
+}
+@keyframes float{to{transform:translateY(-8px)}}
+.mult{
+ font-size:42px;text-align:center;font-weight:950;color:#ff596c
+}
+.toast{
+ position:fixed;top:70px;left:50%;transform:translateX(-50%);
+ background:#333;padding:11px 16px;border-radius:12px;
+ z-index:30;display:none;max-width:90%;text-align:center
+}
+@media(min-width:650px){
+ .grid{grid-template-columns:repeat(3,1fr)}
+}
+</style>
 </head>
 <body>
 
+<div id="toast" class="toast"></div>
+
 <header>
-  <h1>RAJA GAME</h1>
-  <p>Arcade games • Points • Player account</p>
+ <div class="logo">RAJA <b>GAME</b></div>
+ <div class="pill" id="headerUid">Practice Game</div>
 </header>
 
-<main>
-  <div id="authPanel" class="panel">
-    <h2>Welcome</h2>
+<section id="authView" class="auth">
+ <div class="card">
+  <h2>Welcome to RAJA GAME</h2>
+  <p class="small">Play with non-cash practice points.</p>
 
-    <div class="row">
-      <button id="showLogin">Login</button>
-      <button id="showRegister" class="secondary">Register</button>
-    </div>
+  <label>Mobile Number</label>
+  <input id="phone" inputmode="numeric" maxlength="15" placeholder="Enter mobile number">
 
-    <form id="authForm">
-      <input id="phone" inputmode="numeric" maxlength="10"
-        placeholder="10-digit mobile number" required>
+  <label>Password</label>
+  <input id="password" type="password" placeholder="Minimum 6 characters">
 
-      <input id="password" type="password" minlength="6"
-        placeholder="Password (minimum 6 characters)" required>
-
-      <input id="confirmPassword" type="password" minlength="6"
-        placeholder="Confirm password" class="hidden">
-
-      <button id="authSubmit">Login</button>
-    </form>
-
-    <p class="muted">
-      Mobile number ownership is not verified by OTP.
-      Use a password you do not use elsewhere.
-    </p>
-
-    <div id="authMsg" class="notice"></div>
+  <div class="grid">
+   <button class="wide" onclick="login()">Login</button>
+   <button class="secondary wide" onclick="register()">Create Account</button>
   </div>
 
-  <section id="appPanel" class="hidden">
-    <div class="panel">
-      <div class="muted">Your points balance</div>
-      <div class="balance" id="balance">0</div>
-      <div class="muted" id="identity"></div>
-      <button id="logout" class="secondary">Logout</button>
-    </div>
+  <p class="small">Practice points have no cash value and cannot be redeemed.</p>
+ </div>
+</section>
 
-    <div class="tabs">
-      <button data-tab="buy">Buy Points</button>
-      <button data-tab="games">Games</button>
-      <button data-tab="history">History</button>
-      <button data-tab="admin" id="adminTab" class="hidden">Admin</button>
-    </div>
+<main id="appView" class="hidden">
 
-    <section id="buy" class="panel tab">
-      <h2>Buy Points</h2>
+<!-- HOME -->
+<section id="home" class="page active">
+ <div class="card balance">
+  <div class="small">TOTAL PRACTICE POINTS</div>
+  <div class="big" id="balance">0</div>
+  <div class="row between">
+   <span id="uidText">UID: —</span>
+   <span class="pill">RAJA MEMBER</span>
+  </div>
+ </div>
 
-      <p class="muted">
-        Choose a package, pay using the payment details supplied by
-        the site owner, then submit UTR and screenshot.
-        Points are added only after manual verification.
-        These points are non-cash and cannot be withdrawn or redeemed.
-      </p>
+ <div class="grid">
+  <div class="card">
+   <div class="small">GIFT BOX</div>
+   <h3>🎁 Daily Gift</h3>
+   <p class="small">Practice rewards may be announced here.</p>
+  </div>
+  <div class="card">
+   <div class="small">NOTICE</div>
+   <h3>📢 Notice</h3>
+   <p class="small">2,000 points notice threshold. Points are practice-only and have no cash value.</p>
+  </div>
+ </div>
 
-      <label>Package</label>
-      <select id="amount">
-        <option value="500">₹500 — 500 points</option>
-        <option value="1000">₹1,000 — 1,000 points</option>
-        <option value="2000">₹2,000 — 2,000 points</option>
-        <option value="4000">₹4,000 — 4,000 points</option>
-        <option value="5000">₹5,000 — 5,000 points</option>
-      </select>
+ <div class="card">
+  <h3>Quick Access</h3>
+  <div class="grid">
+   <button onclick="showPage('wingo')">Wingo</button>
+   <button onclick="showPage('aviator')">Aviator</button>
+   <button class="secondary" onclick="showPage('deposit')">Deposit Points</button>
+   <button class="secondary" onclick="showPage('account')">My Account</button>
+  </div>
+ </div>
 
-      <input id="utr" placeholder="UTR / payment reference">
+ <div class="notice">
+  Some Wingo results may be preset by the administrator.
+  This is disclosed practice gameplay, not a random-money game.
+ </div>
+</section>
 
-      <label class="muted">
-        Payment screenshot (JPG, PNG or WEBP; max 8 MB)
-      </label>
+<!-- WINGO -->
+<section id="wingo" class="page">
+ <div class="row between">
+  <h2>Wingo 1 Minute</h2>
+  <span class="pill">ADMIN-SET MAY APPLY</span>
+ </div>
 
-      <input id="proof" type="file"
-        accept="image/jpeg,image/png,image/webp">
+ <div class="card">
+  <div class="small" style="text-align:center">PERIOD NUMBER</div>
+  <h3 id="period" style="text-align:center;letter-spacing:1px">Loading…</h3>
+  <div id="timer" class="timer">01:00</div>
+  <p class="small" style="text-align:center">
+   Result is revealed after the period ends.
+  </p>
 
-      <button id="submitPurchase">Submit payment proof</button>
-      <div id="buyMsg" class="notice"></div>
-    </section>
+  <div class="balls" id="balls"></div>
 
-    <section id="games" class="panel tab hidden">
-      <h2>Arcade Games</h2>
+  <div class="row between">
+   <span class="small">🔴 Red</span>
+   <span class="small">🟢 Green</span>
+   <span class="small">🟣 Violet</span>
+  </div>
+ </div>
 
-      <div class="row">
-        <div class="gamebox">
-          <h3>Wingo 1 Minute</h3>
-          <div id="wingoTimer" class="balance">60</div>
-          <p class="muted">
-            Practice round timer only. No betting or cash prizes.
-          </p>
-          <button id="startWingo">Start round</button>
-          <div id="wingoResult"></div>
-        </div>
+ <div class="card">
+  <h3>Period History</h3>
+  <div id="wingoHistory"></div>
+ </div>
 
-        <div class="gamebox">
-          <h3>Aviator Arcade</h3>
-          <div id="aviatorMult" class="balance">1.00x</div>
-          <p class="muted">
-            Tap stop to record a reaction score. No stake or cash-out.
-          </p>
-          <button id="startAviator">Start flight</button>
-          <button id="stopAviator" class="secondary" disabled>Stop</button>
-          <div id="aviatorResult"></div>
-        </div>
-      </div>
+ <div class="notice">
+  Admin-set periods are used only for disclosed practice play.
+  The selected result remains hidden until the period finishes.
+ </div>
 
-      <div id="gameMsg" class="notice"></div>
-    </section>
+ <div id="wingoAdmin" class="card hidden">
+  <h3>Admin · Lock Wingo Result</h3>
+  <label>Upcoming Period</label>
+  <select id="lockPeriod"></select>
+  <label>Result Number (0–9)</label>
+  <select id="lockNumber"></select>
+  <button class="wide" onclick="lockWingo()">Lock Result</button>
+ </div>
+</section>
 
-    <section id="history" class="panel tab hidden">
-      <h2>History</h2>
-      <button id="refreshHistory" class="secondary">Refresh history</button>
-      <div id="historyList"></div>
-    </section>
+<!-- AVIATOR -->
+<section id="aviator" class="page">
+ <div class="row between">
+  <h2>Aviator</h2>
+  <span class="pill">CRASH GAME</span>
+ </div>
 
-    <section id="admin" class="panel tab hidden">
-      <h2>Admin — Pending payment proofs</h2>
-      <button id="refreshAdmin" class="secondary">Refresh requests</button>
-      <div id="adminList"></div>
-    </section>
-  </section>
+ <div class="card">
+  <div class="plane">✈️</div>
+  <div id="multiplier" class="mult">1.00x</div>
+  <p class="small" style="text-align:center" id="aviatorStatus">
+   Round starting soon…
+  </p>
+  <button class="wide" id="aviatorBtn" onclick="aviatorAction()">
+   Start Practice Round
+  </button>
+ </div>
+
+ <div class="card">
+  <h3>Round History</h3>
+  <div id="aviatorHistory">
+   <div class="small">History appears after each round.</div>
+  </div>
+ </div>
+
+ <div class="notice">
+  Aviator uses an automatic crash animation for practice only.
+  No cash betting or cash-out.
+ </div>
+</section>
+
+<!-- DEPOSIT -->
+<section id="deposit" class="page">
+ <h2>Deposit Points</h2>
+
+ <div class="card">
+  <h3>Request Practice Points</h3>
+  <p class="small">
+   Enter the points you want to request.
+   No payment is required or implied.
+   Points are added only after Admin approval.
+  </p>
+
+  <label>Points Amount</label>
+  <input id="requestPoints" type="number" min="1" max="1000000" placeholder="Enter points">
+
+  <button class="wide" onclick="requestPoints()">Submit Request</button>
+  <p id="requestStatus" class="small"></p>
+ </div>
+
+ <div id="adminRequests" class="card hidden">
+  <h3>Admin · Pending Points Requests</h3>
+  <div id="requestList"></div>
+ </div>
+
+ <div id="adminGrant" class="card hidden">
+  <h3>Admin · Grant Free Points</h3>
+  <label>User UID</label>
+  <input id="grantUid" placeholder="Enter user UID">
+  <label>Points</label>
+  <input id="grantAmount" type="number" min="1" placeholder="Points">
+  <button class="wide" onclick="grantPoints()">Grant Practice Points</button>
+ </div>
+</section>
+
+<!-- WITHDRAWAL -->
+<section id="withdraw" class="page">
+ <h2>Withdrawal</h2>
+ <div class="card">
+  <h3>Withdrawal Option</h3>
+  <p class="small">
+   Withdrawal is displayed as an informational option only.
+   Practice points cannot be withdrawn, redeemed, or converted into money.
+  </p>
+  <button class="wide secondary" disabled>Withdrawal Unavailable</button>
+ </div>
+</section>
+
+<!-- ACCOUNT -->
+<section id="account" class="page">
+ <h2>My Account</h2>
+
+ <div class="card">
+  <div class="history"><span>UID</span><b id="accountUid">—</b></div>
+  <div class="history"><span>Mobile</span><b id="accountPhone">—</b></div>
+  <div class="history"><span>Role</span><b id="accountRole">User</b></div>
+  <div class="history"><span>Practice Points</span><b id="accountPoints">0</b></div>
+
+  <button class="wide secondary" onclick="loadTransactions()">Point History</button>
+  <div id="transactions"></div>
+
+  <button class="wide" style="margin-top:15px" onclick="logout()">Logout</button>
+ </div>
+</section>
+
 </main>
 
+<!-- BOTTOM NAVIGATION -->
+<nav id="nav" class="nav hidden">
+ <button class="active" data-page="home" onclick="showPage('home')">
+  <strong>⌂</strong>Home
+ </button>
+ <button data-page="wingo" onclick="showPage('wingo')">
+  <strong>◉</strong>Wingo
+ </button>
+ <button data-page="aviator" onclick="showPage('aviator')">
+  <strong>✈</strong>Aviator
+ </button>
+ <button data-page="deposit" onclick="showPage('deposit')">
+  <strong>＋</strong>Deposit
+ </button>
+ <button data-page="account" onclick="showPage('account')">
+  <strong>☻</strong>Account
+ </button>
+</nav>
+
 <script>
-let token = localStorage.getItem("raja_token") || "";
-let currentUser = null;
-let registerMode = false;
-let wingoInterval = null;
+let token = localStorage.getItem('rg_token') || '';
+let me = null;
+let wingoTimer = null;
+let aviatorRunning = false;
 let aviatorInterval = null;
-let flightStart = 0;
+let aviatorRounds = [];
 
-const $ = id => document.getElementById(id);
+const api = async (path, method = 'GET', body = null) => {
+ const response = await fetch('/api' + path, {
+  method,
+  headers: {
+   'Content-Type': 'application/json',
+   ...(token ? { Authorization: 'Bearer ' + token } : {})
+  },
+  body: body ? JSON.stringify(body) : null
+ });
 
-async function api(path, options = {}) {
-  const headers = options.headers || {};
+ const data = await response.json().catch(() => ({
+  error: 'Server response error'
+ }));
 
-  if (token) headers.Authorization = `Bearer ${token}`;
+ if (!response.ok) {
+  throw new Error(data.error || 'Request failed');
+ }
 
-  if (!(options.body instanceof FormData) && options.body) {
-    headers["Content-Type"] = "application/json";
-  }
-
-  const response = await fetch(path, {...options, headers});
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok) throw new Error(data.error || "Request failed");
-
-  return data;
-}
-
-function message(id, text, good = false) {
-  $(id).textContent = text;
-  $(id).className = "notice " + (good ? "ok" : "danger");
-}
-
-function showMode(reg) {
-  registerMode = reg;
-  $("confirmPassword").classList.toggle("hidden", !reg);
-  $("authSubmit").textContent = reg ? "Create account" : "Login";
-  $("showLogin").className = reg ? "secondary" : "";
-  $("showRegister").className = reg ? "" : "secondary";
-  $("authMsg").textContent = "";
-}
-
-$("showLogin").onclick = () => showMode(false);
-$("showRegister").onclick = () => showMode(true);
-
-$("authForm").onsubmit = async e => {
-  e.preventDefault();
-  message("authMsg", "Please wait...");
-
-  try {
-    const body = {
-      phone: $("phone").value,
-      password: $("password").value
-    };
-
-    const result = registerMode
-      ? await api("/api/auth/register", {
-          method: "POST",
-          body: JSON.stringify({
-            ...body,
-            confirmPassword: $("confirmPassword").value
-          })
-        })
-      : await api("/api/auth/login", {
-          method: "POST",
-          body: JSON.stringify(body)
-        });
-
-    token = result.token;
-    localStorage.setItem("raja_token", token);
-
-    await loadApp();
-    message("authMsg", "Login successful.", true);
-
-  } catch (err) {
-    message("authMsg", err.message);
-  }
+ return data;
 };
 
-async function loadApp() {
-  const data = await api("/api/me");
-  currentUser = data.user;
-
-  $("authPanel").classList.add("hidden");
-  $("appPanel").classList.remove("hidden");
-
-  $("balance").textContent =
-    Number(currentUser.points).toLocaleString("en-IN");
-
-  $("identity").textContent =
-    `UID: ${currentUser.uid} • Mobile: ${currentUser.phone}`;
-
-  $("adminTab").classList.toggle(
-    "hidden",
-    currentUser.role !== "admin"
-  );
-
-  document.querySelectorAll(".tab").forEach(x => x.classList.add("hidden"));
-  $("buy").classList.remove("hidden");
+function toast(message) {
+ const element = document.getElementById('toast');
+ element.textContent = message;
+ element.style.display = 'block';
+ setTimeout(() => element.style.display = 'none', 2600);
 }
 
-$("logout").onclick = () => {
-  token = "";
-  currentUser = null;
-  localStorage.removeItem("raja_token");
-  $("appPanel").classList.add("hidden");
-  $("authPanel").classList.remove("hidden");
-};
+async function login() {
+ try {
+  const data = await api('/auth/login', 'POST', {
+   phone: document.getElementById('phone').value,
+   password: document.getElementById('password').value
+  });
+  setSession(data);
+ } catch (error) {
+  toast(error.message);
+ }
+}
 
-document.querySelectorAll("[data-tab]").forEach(b => {
-  b.onclick = () => {
-    document.querySelectorAll(".tab").forEach(x => x.classList.add("hidden"));
-    $(b.dataset.tab).classList.remove("hidden");
+async function register() {
+ try {
+  const data = await api('/auth/register', 'POST', {
+   phone: document.getElementById('phone').value,
+   password: document.getElementById('password').value
+  });
+  setSession(data);
+ } catch (error) {
+  toast(error.message);
+ }
+}
 
-    if (b.dataset.tab === "history") loadHistory();
-    if (b.dataset.tab === "admin") loadAdmin();
+function setSession(data) {
+ token = data.token;
+ localStorage.setItem('rg_token', token);
+ me = data.user;
+ openApp();
+}
+
+async function openApp() {
+ try {
+  const data = await api('/me');
+  me = data.user;
+
+  document.getElementById('authView').classList.add('hidden');
+  document.getElementById('appView').classList.remove('hidden');
+  document.getElementById('nav').classList.remove('hidden');
+
+  updateUser();
+
+  if (me.role === 'admin') {
+   document.getElementById('wingoAdmin').classList.remove('hidden');
+   document.getElementById('adminRequests').classList.remove('hidden');
+   document.getElementById('adminGrant').classList.remove('hidden');
+  }
+
+  await refreshWingo();
+
+  if (me.role === 'admin') {
+   await loadRequests();
+  }
+ } catch (error) {
+  logout();
+  toast(error.message);
+ }
+}
+
+function updateUser() {
+ document.getElementById('balance').textContent =
+  Number(me.points).toLocaleString('en-IN');
+
+ document.getElementById('uidText').textContent = 'UID: ' + me.uid;
+ document.getElementById('accountUid').textContent = me.uid;
+ document.getElementById('headerUid').textContent = me.uid;
+ document.getElementById('accountPhone').textContent = me.phone;
+ document.getElementById('accountRole').textContent = me.role;
+ document.getElementById('accountPoints').textContent = me.points;
+}
+
+function logout() {
+ token = '';
+ me = null;
+ localStorage.removeItem('rg_token');
+ clearInterval(wingoTimer);
+
+ document.getElementById('authView').classList.remove('hidden');
+ document.getElementById('appView').classList.add('hidden');
+ document.getElementById('nav').classList.add('hidden');
+}
+
+function showPage(id) {
+ document.querySelectorAll('.page').forEach(element => {
+  element.classList.remove('active');
+ });
+
+ document.getElementById(id).classList.add('active');
+
+ document.querySelectorAll('.nav button').forEach(element => {
+  element.classList.toggle('active', element.dataset.page === id);
+ });
+
+ if (id === 'wingo') refreshWingo();
+ if (id === 'deposit' && me?.role === 'admin') loadRequests();
+}
+
+function ballClass(number) {
+ if ([0, 2, 4, 6, 8].includes(number)) {
+  return number === 0 ? 'violet' : 'red';
+ }
+ return number === 5 ? 'violet' : 'green';
+}
+
+async function refreshWingo() {
+ try {
+  const data = await api('/wingo');
+  const current = data.current;
+
+  if (!current) return;
+
+  document.getElementById('period').textContent = current.period;
+
+  const drawTimer = () => {
+   const left = Math.max(
+    0,
+    new Date(current.endsAt).getTime() - Date.now()
+   );
+
+   const seconds = Math.ceil(left / 1000);
+
+   document.getElementById('timer').textContent =
+    '00:' + String(seconds).padStart(2, '0');
+
+   if (left <= 0) {
+    clearInterval(wingoTimer);
+    setTimeout(refreshWingo, 500);
+   }
   };
-});
 
-$("submitPurchase").onclick = async () => {
-  try {
-    const file = $("proof").files[0];
+  clearInterval(wingoTimer);
+  drawTimer();
+  wingoTimer = setInterval(drawTimer, 250);
 
-    if (!file) throw new Error("Choose a screenshot first.");
+  const ballsElement = document.getElementById('balls');
+  ballsElement.innerHTML = '';
 
-    const form = new FormData();
-    form.append("amount", $("amount").value);
-    form.append("utr", $("utr").value);
-    form.append("screenshot", file);
-
-    const result = await api("/api/purchases", {
-      method: "POST",
-      body: form
-    });
-
-    message("buyMsg", result.message, true);
-    $("utr").value = "";
-    $("proof").value = "";
-
-  } catch (e) {
-    message("buyMsg", e.message);
+  for (let i = 0; i < 10; i++) {
+   const ball = document.createElement('div');
+   ball.className = 'ball ' + ballClass(i);
+   ball.textContent = i;
+   ballsElement.appendChild(ball);
   }
-};
 
-async function loadHistory() {
-  try {
-    const [p, t] = await Promise.all([
-      api("/api/purchases/mine"),
-      api("/api/transactions")
-    ]);
+  document.getElementById('wingoHistory').innerHTML =
+   (data.rounds || [])
+    .filter(round => round.completed)
+    .slice(0, 12)
+    .map(round => `
+     <div class="history">
+      <span>${round.period}</span>
+      <b>${round.result} · ${round.adminSet ? 'Admin Set' : 'Auto'}</b>
+     </div>
+    `).join('') || '<p class="small">No completed periods yet.</p>';
 
-    $("historyList").innerHTML = "";
+  if (me.role === 'admin') {
+   const upcoming = (data.rounds || []).filter(round =>
+    !round.completed &&
+    new Date(round.endsAt).getTime() > Date.now()
+   );
 
-    [
-      ...p.purchases.map(x => ({
-        date: x.created_at,
-        title: `Purchase ₹${x.amount_inr} • ${x.points} points`,
-        status: x.status
-      })),
-      ...t.transactions.map(x => ({
-        date: x.created_at,
-        title: x.description || x.type,
-        status: `${x.delta > 0 ? "+" : ""}${x.delta} points`
-      }))
-    ]
-    .sort((a,b) => new Date(b.date) - new Date(a.date))
-    .forEach(x => {
-      const d = document.createElement("div");
-      d.className = "card";
-      d.textContent =
-        `${x.title} — ${x.status} — ${new Date(x.date).toLocaleString()}`;
-      $("historyList").appendChild(d);
-    });
+   document.getElementById('lockPeriod').innerHTML =
+    upcoming.map(round => `
+     <option value="${round.period}">${round.period}</option>
+    `).join('');
 
-    if (!$("historyList").children.length) {
-      $("historyList").textContent = "No history yet.";
-    }
-
-  } catch (e) {
-    $("historyList").textContent = e.message;
+   document.getElementById('lockNumber').innerHTML =
+    Array.from({ length: 10 }, (_, i) => `
+     <option value="${i}">${i}</option>
+    `).join('');
   }
+ } catch (error) {
+  toast(error.message);
+ }
 }
 
-$("refreshHistory").onclick = loadHistory;
-$("refreshAdmin").onclick = loadAdmin;
+async function lockWingo() {
+ try {
+  await api('/admin/wingo/lock', 'POST', {
+   period: document.getElementById('lockPeriod').value,
+   number: Number(document.getElementById('lockNumber').value)
+  });
 
-async function loadAdmin() {
-  try {
-    const data = await api("/api/admin/purchases");
-    $("adminList").innerHTML = "";
-
-    data.purchases.forEach(p => {
-      const box = document.createElement("div");
-      box.className = "card";
-
-      const title = document.createElement("p");
-      title.textContent =
-        `${p.game_users?.phone || "User"} • UID ${p.game_users?.uid || ""} • ₹${p.amount_inr} / ${p.points} points • UTR ${p.utr}`;
-
-      box.appendChild(title);
-
-      if (p.screenshot_url) {
-        const a = document.createElement("a");
-        a.href = p.screenshot_url;
-        a.target = "_blank";
-        a.rel = "noopener";
-        a.textContent = "Open payment screenshot";
-        box.appendChild(a);
-      }
-
-      ["APPROVED", "REJECTED"].forEach(decision => {
-        const btn = document.createElement("button");
-        btn.textContent = decision;
-        btn.className = decision === "REJECTED" ? "secondary" : "";
-
-        btn.onclick = async () => {
-          try {
-            await api(`/api/admin/purchases/${p.id}/review`, {
-              method: "POST",
-              body: JSON.stringify({decision})
-            });
-
-            await loadAdmin();
-
-          } catch (e) {
-            alert(e.message);
-          }
-        };
-
-        box.appendChild(btn);
-      });
-
-      $("adminList").appendChild(box);
-    });
-
-    if (!data.purchases.length) {
-      $("adminList").textContent = "No pending requests.";
-    }
-
-  } catch (e) {
-    $("adminList").textContent = e.message;
-  }
+  toast('Wingo result locked');
+  refreshWingo();
+ } catch (error) {
+  toast(error.message);
+ }
 }
 
-$("startWingo").onclick = () => {
-  clearInterval(wingoInterval);
+async function requestPoints() {
+ try {
+  const data = await api('/points/request', 'POST', {
+   points: Number(document.getElementById('requestPoints').value)
+  });
 
-  let left = 60;
-  $("wingoTimer").textContent = left;
-  $("wingoResult").textContent = "Round running...";
+  document.getElementById('requestStatus').textContent = data.message;
+  document.getElementById('requestPoints').value = '';
+  toast('Request submitted');
+ } catch (error) {
+  toast(error.message);
+ }
+}
 
-  wingoInterval = setInterval(() => {
-    left--;
-    $("wingoTimer").textContent = left;
+async function loadRequests() {
+ try {
+  const data = await api('/admin/point-requests');
 
-    if (left <= 0) {
-      clearInterval(wingoInterval);
+  document.getElementById('requestList').innerHTML =
+   (data.requests || []).map(request => `
+    <div class="history">
+     <span>${request.user?.uid || 'UID'} · ${request.points} pts</span>
+     <span>
+      <button class="green"
+       onclick="reviewRequest('${request.id}','approved')">
+       Approve
+      </button>
+      <button class="secondary"
+       onclick="reviewRequest('${request.id}','rejected')">
+       Reject
+      </button>
+     </span>
+    </div>
+   `).join('') || '<p class="small">No pending requests.</p>';
+ } catch (error) {
+  toast(error.message);
+ }
+}
 
-      const score = Math.floor(Math.random() * 1000);
-      $("wingoResult").textContent =
-        `Practice round complete • score ${score}`;
+async function reviewRequest(id, decision) {
+ try {
+  await api('/admin/point-requests/' + id + '/review', 'POST', {
+   decision
+  });
 
-      api("/api/arcade/score", {
-        method: "POST",
-        body: JSON.stringify({game: "WINGO", score})
-      }).catch(() => {});
-    }
-  }, 1000);
-};
+  toast('Request ' + decision);
+  await loadRequests();
+  await reloadMe();
+ } catch (error) {
+  toast(error.message);
+ }
+}
 
-$("startAviator").onclick = () => {
-  clearInterval(aviatorInterval);
+async function grantPoints() {
+ try {
+  await api('/admin/points/grant', 'POST', {
+   uid: document.getElementById('grantUid').value,
+   points: Number(document.getElementById('grantAmount').value),
+   note: 'Admin granted free practice points'
+  });
 
-  flightStart = Date.now();
-  $("startAviator").disabled = true;
-  $("stopAviator").disabled = false;
-  $("aviatorResult").textContent = "Flight running";
+  toast('Free practice points granted');
 
-  aviatorInterval = setInterval(() => {
-    $("aviatorMult").textContent =
-      (1 + (Date.now() - flightStart) / 5000).toFixed(2) + "x";
-  }, 100);
-};
+  document.getElementById('grantUid').value = '';
+  document.getElementById('grantAmount').value = '';
 
-$("stopAviator").onclick = async () => {
-  clearInterval(aviatorInterval);
+  await reloadMe();
+ } catch (error) {
+  toast(error.message);
+ }
+}
 
-  const score = Math.max(0, Math.floor((Date.now() - flightStart) / 100));
+async function reloadMe() {
+ const data = await api('/me');
+ me = data.user;
+ updateUser();
+}
 
-  $("startAviator").disabled = false;
-  $("stopAviator").disabled = true;
-  $("aviatorResult").textContent = `Reaction score: ${score}`;
+async function loadTransactions() {
+ try {
+  const data = await api('/transactions');
 
-  try {
-    await api("/api/arcade/score", {
-      method: "POST",
-      body: JSON.stringify({game: "AVIATOR", score})
-    });
-  } catch {}
-};
+  document.getElementById('transactions').innerHTML =
+   (data.transactions || []).map(transaction => `
+    <div class="history">
+     <span>${transaction.description}</span>
+     <b>${transaction.delta > 0 ? '+' : ''}${transaction.delta}</b>
+    </div>
+   `).join('') || '<p class="small">No point history.</p>';
+ } catch (error) {
+  toast(error.message);
+ }
+}
+
+/* AVIATOR AUTOMATIC CRASH PRACTICE */
+
+function aviatorAction() {
+ if (aviatorRunning) return;
+
+ aviatorRunning = true;
+
+ const button = document.getElementById('aviatorBtn');
+ const status = document.getElementById('aviatorStatus');
+ const multiplier = document.getElementById('multiplier');
+ const plane = document.querySelector('.plane');
+
+ button.disabled = true;
+ status.textContent = 'Plane flying…';
+
+ let value = 1;
+ const start = Date.now();
+ const crash = 1.2 + Math.random() * 5.8;
+
+ multiplier.textContent = '1.00x';
+ plane.style.animationDuration = '.45s';
+
+ aviatorInterval = setInterval(() => {
+  const elapsed = (Date.now() - start) / 1000;
+
+  value = 1 + elapsed * 0.42 + elapsed * elapsed * 0.055;
+
+  if (value >= crash) {
+   value = crash;
+   multiplier.textContent = value.toFixed(2) + 'x';
+
+   clearInterval(aviatorInterval);
+
+   aviatorRunning = false;
+   button.disabled = false;
+   status.textContent = 'CRASHED 💥';
+
+   aviatorRounds.unshift(value.toFixed(2) + 'x');
+
+   document.getElementById('aviatorHistory').innerHTML =
+    aviatorRounds.slice(0, 12).map(round => `
+     <div class="history">
+      <span>Round</span>
+      <b>${round}</b>
+     </div>
+    `).join('');
+
+   plane.style.animationDuration = '1.4s';
+   return;
+  }
+
+  multiplier.textContent = value.toFixed(2) + 'x';
+ }, 80);
+}
+
+/* AUTO LOGIN */
 
 if (token) {
-  loadApp().catch(() => {
-    token = "";
-    localStorage.removeItem("raja_token");
-  });
+ openApp();
 }
 </script>
+
 </body>
 </html>
