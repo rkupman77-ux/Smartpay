@@ -34,7 +34,7 @@ const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 
 const PORT = process.env.PORT || 3000;
 
-// Admin can pause new Wingo bets. Admin-selected outcomes are locked before a round starts.
+// Admin can pause new Wingo bets. Round outcomes remain automatically generated.
 let wingoBettingLocked = false;
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
@@ -182,14 +182,12 @@ async function settleWingo() {
 
   const { data: due } = await db
     .from('wingo_rounds')
-    .select('period,admin_result_number,result_number')
+    .select('period,result_mode,result_number')
     .eq('completed', false)
     .lte('ends_at', new Date().toISOString());
 
   for (const round of due || []) {
-    const number = Number.isInteger(round.admin_result_number)
-      ? round.admin_result_number
-      : crypto.randomInt(0, 10);
+    const number = crypto.randomInt(0, 10);
 
     const { error: payoutError } = await db.rpc('settle_wingo_bets', {
       p_period: round.period,
@@ -421,16 +419,6 @@ app.get('/api/wingo', auth, async (req, res) => {
     new Date(round.startsAt).getTime() <= now &&
     new Date(round.endsAt).getTime() > now
   ) || rounds[0];
-  const nextRoundRow = (data || []).find(round =>
-    !round.completed && new Date(round.starts_at).getTime() > now
-  );
-  const nextRound = nextRoundRow ? {
-    period: nextRoundRow.period,
-    startsAt: nextRoundRow.starts_at,
-    adminResultSet: Number.isInteger(nextRoundRow.admin_result_number),
-    adminResultNumber: req.user.role === 'admin' && Number.isInteger(nextRoundRow.admin_result_number)
-      ? nextRoundRow.admin_result_number : null
-  } : null;
 
   const { data: myBets, error: betsError } = await db
     .from('wingo_bets')
@@ -441,7 +429,7 @@ app.get('/api/wingo', auth, async (req, res) => {
 
   if (betsError) return res.status(400).json({ error: betsError.message });
 
-  res.json({ current, rounds, nextRound, myBets: myBets || [], bettingLocked: wingoBettingLocked, adminControlled: true });
+  res.json({ current, rounds, myBets: myBets || [], bettingLocked: wingoBettingLocked });
 });
 
 app.get('/api/wingo/history', auth, async (req, res) => {
@@ -453,26 +441,6 @@ app.get('/api/wingo/history', auth, async (req, res) => {
     .limit(100);
   if (error) return res.status(400).json({ error: error.message });
   res.json({ bets: data || [] });
-});
-
-app.post('/api/admin/wingo/result', auth, adminOnly, async (req, res) => {
-  const period = String(req.body.period || '');
-  const result = Number(req.body.result);
-  if (!/^WG\d{12}$/.test(period) || !Number.isInteger(result) || result < 0 || result > 9) {
-    return res.status(400).json({ error: 'Choose a valid upcoming period and result 0–9' });
-  }
-  const { data, error } = await db
-    .from('wingo_rounds')
-    .update({ admin_result_number: result, admin_result_set_at: new Date().toISOString() })
-    .eq('period', period)
-    .eq('completed', false)
-    .gt('starts_at', new Date().toISOString())
-    .is('admin_result_number', null)
-    .select('period,admin_result_number')
-    .maybeSingle();
-  if (error) return res.status(400).json({ error: error.message });
-  if (!data) return res.status(409).json({ error: 'Round has started, result is already set, or period is unavailable. Select the next upcoming round.' });
-  res.json({ ok: true, period: data.period, result: data.admin_result_number, message: 'Result locked for the upcoming round. It cannot be changed.' });
 });
 
 app.post('/api/admin/wingo/lock', auth, adminOnly, (req, res) => {
