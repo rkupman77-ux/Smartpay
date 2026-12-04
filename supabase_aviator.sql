@@ -83,13 +83,15 @@ declare
   mult numeric(8,2);
   paid bigint;
 begin
-  select * into b from public.aviator_bets where id=p_bet_id and user_id=p_user_id for update;
-  if not found or b.status <> 'pending' then raise exception 'No active bet to cash out'; end if;
-
+  -- Lock the round before the bet, matching crash settlement lock order.
+  select * into b from public.aviator_bets where id=p_bet_id and user_id=p_user_id;
+  if not found then raise exception 'No active bet to cash out'; end if;
   select * into r from public.aviator_rounds where id=b.round_id for update;
   if not found or r.status <> 'flying' or now() >= r.crash_at or now() < r.starts_at then
     raise exception 'Too late — the plane has crashed or has not taken off';
   end if;
+  select * into b from public.aviator_bets where id=p_bet_id and user_id=p_user_id for update;
+  if not found or b.status <> 'pending' then raise exception 'No active bet to cash out'; end if;
 
   mult := round((1 + 0.42 * extract(epoch from (now()-r.starts_at)) +
     0.055 * power(extract(epoch from (now()-r.starts_at)),2))::numeric, 2);
