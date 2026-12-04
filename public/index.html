@@ -184,17 +184,12 @@ label{font-size:12px;color:#c7c7d1}
   </div>
  </div>
 
- <div class="notice">
-  Some Wingo results may be preset by the administrator.
-  Admin-locked results are shown openly before the period ends.
- </div>
 </section>
 
 <!-- WINGO -->
 <section id="wingo" class="page">
  <div class="row between">
   <h2>Wingo 1 Minute</h2>
-  <span class="pill">ADMIN-SET MAY APPLY</span>
  </div>
 
  <div class="card">
@@ -202,7 +197,7 @@ label{font-size:12px;color:#c7c7d1}
   <h3 id="period" style="text-align:center;letter-spacing:1px">Loading…</h3>
   <div id="timer" class="timer">01:00</div>
   <p class="small" style="text-align:center">
-   Automatic result is revealed after the period ends. Admin-locked result is shown above.
+   Result is generated automatically and revealed after the period ends.
   </p>
 
   <div class="balls" id="balls"></div>
@@ -212,7 +207,6 @@ label{font-size:12px;color:#c7c7d1}
    <span class="small">🟢 Green</span>
    <span class="small">🟣 Violet</span>
   </div>
-  <div id="lockedResult" class="notice hidden" style="margin-top:12px"></div>
  </div>
 
  <div class="card" id="wingoBetCard">
@@ -239,18 +233,6 @@ label{font-size:12px;color:#c7c7d1}
   <div id="wingoHistory"></div>
  </div>
 
- <div class="notice">
-  Admin-locked numbers are displayed openly before the period ends.
- </div>
-
- <div id="wingoAdmin" class="card hidden">
-  <h3>Admin · Lock Wingo Result</h3>
-  <label>Upcoming Period</label>
-  <select id="lockPeriod"></select>
-  <label>Result Number (0–9)</label>
-  <select id="lockNumber"></select>
-  <button class="wide" onclick="lockWingo()">Lock Result</button>
- </div>
 </section>
 
 <!-- AVIATOR -->
@@ -544,13 +526,6 @@ async function refreshWingo() {
   if (!current) return;
 
   document.getElementById('period').textContent = current.period;
-  const lockedBox = document.getElementById('lockedResult');
-  if (current.adminSet && current.result !== null) {
-   lockedBox.textContent = 'Admin locked result: ' + current.result + ' (visible before the round ends)';
-   lockedBox.classList.remove('hidden');
-  } else {
-   lockedBox.classList.add('hidden');
-  }
   const betCard = document.getElementById('wingoBetCard');
   betCard.classList.toggle('hidden', current.completed || new Date(current.endsAt).getTime() <= Date.now());
   document.getElementById('myWingoBets').innerHTML =
@@ -612,40 +587,10 @@ async function refreshWingo() {
     .map(round => `
      <div class="history">
       <span>${round.period}</span>
-      <b>${round.result} · ${round.adminSet ? 'Admin Set' : 'Auto'}</b>
+      <b>${round.result}</b>
      </div>
     `).join('') || '<p class="small">No completed periods yet.</p>';
 
-  if (me.role === 'admin') {
-   const upcoming = (data.rounds || []).filter(round =>
-    !round.completed &&
-    new Date(round.endsAt).getTime() > Date.now()
-   );
-
-   document.getElementById('lockPeriod').innerHTML =
-    upcoming.map(round => `
-     <option value="${round.period}">${round.period}</option>
-    `).join('');
-
-   document.getElementById('lockNumber').innerHTML =
-    Array.from({ length: 10 }, (_, i) => `
-     <option value="${i}">${i}</option>
-    `).join('');
-  }
- } catch (error) {
-  toast(error.message);
- }
-}
-
-async function lockWingo() {
- try {
-  await api('/admin/wingo/lock', 'POST', {
-   period: document.getElementById('lockPeriod').value,
-   number: Number(document.getElementById('lockNumber').value)
-  });
-
-  toast('Wingo result locked');
-  refreshWingo();
  } catch (error) {
   toast(error.message);
  }
