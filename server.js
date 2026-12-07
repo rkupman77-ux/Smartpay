@@ -195,7 +195,9 @@ async function settleWingo() {
     .lte('ends_at', new Date().toISOString());
 
   for (const round of due || []) {
-    const number = crypto.randomInt(0, 10);
+    const number = round.result_mode === 'scheduled' && Number.isInteger(round.result_number)
+      ? round.result_number
+      : crypto.randomInt(0, 10);
 
     const { error: payoutError } = await db.rpc('settle_wingo_bets', {
       p_period: round.period,
@@ -487,6 +489,89 @@ app.get('/api/wingo/history', auth, async (req, res) => {
 app.post('/api/admin/wingo/lock', auth, adminOnly, (req, res) => {
   wingoBettingLocked = !wingoBettingLocked;
   res.json({ ok: true, bettingLocked: wingoBettingLocked });
+});
+
+// Admin-only preview for a small subset of future non-cash points rounds.
+app.get('/api/admin/wingo/preview', auth, adminOnly, async (req, res) => {
+  const { data, error } = await db
+    .from('wingo_rounds')
+    .select('period,starts_at,ends_at,result_number')
+    .eq('completed', false)
+    .eq('result_mode', 'scheduled')
+    .gt('starts_at', new Date().toISOString())
+    .order('starts_at', { ascending: true })
+    .limit(10);
+
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({ rounds: (data || []).map(round => ({
+    period: round.period,
+    startsAt: round.starts_at,
+    endsAt: round.ends_at,
+    result: round.result_number
+  })) });
+});
+
+app.post('/api/admin/wingo/schedule-preview', auth, adminOnly, async (req, res) => {
+  await ensureWingoPeriods();
+  const nowIso = new Date().toISOString();
+  const { data: upcoming, error } = await db
+    .from('wingo_rounds')
+    .select('period,starts_at,ends_at,result_mode,result_number,completed')
+    .eq('completed', false)
+    .gt('starts_at', nowIso)
+    .gt('ends_at', nowIso)
+    .order('starts_at', { ascending: true })
+    .limit(10);
+
+  if (error) return res.status(400).json({ error: error.message });
+  if (!upcoming || upcoming.length < 10) {
+    return res.status(409).json({ error: 'Next 10 Wingo rounds are not ready yet. Try again shortly.' });
+  }
+
+  const existing = upcoming.filter(round =>
+    round.result_mode === 'scheduled' && Number.isInteger(round.result_number)
+  );
+  if (existing.length) {
+    return res.json({
+      rounds: existing.map(round => ({
+        period: round.period, startsAt: round.starts_at,
+        endsAt: round.ends_at, result: round.result_number
+      })),
+      message: 'Existing upcoming preview loaded.'
+    });
+  }
+
+  const count = crypto.randomInt(2, 4);
+  const shuffled = [...upcoming];
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    const swap = crypto.randomInt(0, index + 1);
+    [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
+  }
+
+  const scheduled = [];
+  for (const round of shuffled.slice(0, count)) {
+    const result = crypto.randomInt(0, 10);
+    const { data: updated, error: updateError } = await db
+      .from('wingo_rounds')
+      .update({ result_mode: 'scheduled', result_number: result })
+      .eq('period', round.period)
+      .eq('completed', false)
+      .eq('result_mode', 'automatic')
+      .is('result_number', null)
+      .select('period,starts_at,ends_at,result_number')
+      .maybeSingle();
+
+    if (updateError) return res.status(400).json({ error: updateError.message });
+    if (updated) scheduled.push({
+      period: updated.period, startsAt: updated.starts_at,
+      endsAt: updated.ends_at, result: updated.result_number
+    });
+  }
+
+  res.json({
+    rounds: scheduled.sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)),
+    message: 'A random 2–3 of the next 10 demo-point rounds has been scheduled.'
+  });
 });
 
 /* PLACE WINGO POINTS BET */
