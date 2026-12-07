@@ -151,17 +151,17 @@ label{font-size:12px;color:#c7c7d1}
   <label>Password</label>
   <input id="password" type="password" autocomplete="new-password" placeholder="Minimum 6 characters">
 
-  <label>Confirm Password (registration)</label>
-  <input id="confirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter password">
+  <div id="registerFields" class="hidden">
+   <label>Confirm Password</label>
+   <input id="confirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter password">
 
-  <label>Invitation Code (optional)</label>
-  <input id="invitationCode" type="text" maxlength="24" placeholder="Enter invitation code if you have one">
+   <label>Invitation Code (optional)</label>
+   <input id="invitationCode" type="text" maxlength="24" placeholder="Enter invitation code if you have one">
+  </div>
   <p id="authStatus" class="small"></p>
 
-  <div class="grid">
-   <button class="wide" onclick="login()">Login</button>
-   <button class="secondary wide" onclick="register()">Create Account</button>
-  </div>
+  <button id="authSubmit" class="wide" onclick="login()">Login</button>
+  <button id="authSwitch" class="wide secondary" style="margin-top:9px" onclick="toggleAuthMode()">Create New Account</button>
 
   <p class="small">In-app points have no cash value.</p>
  </div>
@@ -475,6 +475,19 @@ function normalizeMobileInput(value) {
   if (phone.startsWith('+91')) phone = phone.slice(3);
   else if (phone.startsWith('91') && phone.length === 12) phone = phone.slice(2);
   return phone;
+}
+
+let authMode = 'login';
+
+function toggleAuthMode() {
+ authMode = authMode === 'login' ? 'register' : 'login';
+ const registering = authMode === 'register';
+ document.getElementById('registerFields').classList.toggle('hidden', !registering);
+ document.getElementById('confirmPassword').required = registering;
+ document.getElementById('authSubmit').textContent = registering ? 'Create Account' : 'Login';
+ document.getElementById('authSubmit').onclick = registering ? register : login;
+ document.getElementById('authSwitch').textContent = registering ? 'Already have an account? Login' : 'Create New Account';
+ document.getElementById('authStatus').textContent = '';
 }
 
 async function login() {
