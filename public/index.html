@@ -270,13 +270,13 @@ label{font-size:12px;color:#c7c7d1}
   <h3>Game Lock Control</h3>
   <p class="small">Pause or resume new Wingo bets. Results remain automatically generated.</p>
   <button id="wingoLockButton" class="wide secondary" onclick="toggleWingoLock()">Loading lock status…</button>
+ </div>
 
-  <div id="wingoAdmin" class="card" style="margin:14px 0 0">
-   <h3>Admin · Upcoming Wingo Preview</h3>
-   <p class="small">A random 2–3 of the next 10 non-cash points rounds are scheduled. Only the admin account can view this preview.</p>
-   <button class="wide" onclick="scheduleWingoPreview()">Schedule / View Next 10</button>
-   <div id="wingoPreviewList" style="margin-top:10px"><p class="small">No upcoming preview loaded.</p></div>
-  </div>
+ <div id="wingoAdmin" class="card hidden">
+  <h3>Admin · Upcoming Wingo Preview</h3>
+  <p class="small">A random 2–3 of the next 10 non-cash points rounds are scheduled. Only the admin account can view this preview.</p>
+  <button class="wide" onclick="scheduleWingoPreview()">Schedule / View Next 10</button>
+  <div id="wingoPreviewList" style="margin-top:10px"><p class="small">No upcoming preview loaded.</p></div>
  </div>
 
 </section>
