@@ -462,7 +462,7 @@ app.get('/api/admin/users/by-uid-suffix', auth, adminOnly, async (req, res) => {
 app.get('/api/admin/point-requests', auth, adminOnly, async (req, res) => {
   const { data, error } = await db
     .from('point_requests')
-    .select('id,points,status,note,created_at,user:game_users(phone,uid)')
+    .select('id,points,status,note,created_at,user:game_users!point_requests_user_id_fkey(phone,uid)')
     .eq('status', 'pending')
     .order('created_at', { ascending: true });
 
