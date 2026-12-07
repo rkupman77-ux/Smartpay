@@ -245,6 +245,14 @@ label{font-size:12px;color:#c7c7d1}
   </div>
   <p id="selectedWingoBet" class="small">No selection yet</p>
   <label>Bet Amount (Points)</label>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">
+   <button type="button" class="secondary" onclick="setBetAmount('wingoBetAmount',10)">10</button>
+   <button type="button" class="secondary" onclick="setBetAmount('wingoBetAmount',50)">50</button>
+   <button type="button" class="secondary" onclick="setBetAmount('wingoBetAmount',100)">100</button>
+   <button type="button" class="secondary" onclick="setBetAmount('wingoBetAmount',200)">200</button>
+   <button type="button" class="secondary" onclick="setBetAmount('wingoBetAmount',500)">500</button>
+   <button type="button" class="secondary" onclick="setBetAmount('wingoBetAmount',1000)">1000</button>
+  </div>
   <input id="wingoBetAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter points to bet">
   <button class="wide" onclick="placeWingoBet()">Place Bet</button>
   <div id="myWingoBets" class="small" style="margin-top:10px">Your bets will appear here.</div>
@@ -289,6 +297,14 @@ label{font-size:12px;color:#c7c7d1}
   <p class="small" style="text-align:center" id="aviatorStatus">Connecting to shared round…</p>
   <div id="aviatorWinBanner" class="win-banner"></div>
   <label>Bet Amount (Points)</label>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">
+   <button type="button" class="secondary" onclick="setBetAmount('aviatorBetAmount',10)">10</button>
+   <button type="button" class="secondary" onclick="setBetAmount('aviatorBetAmount',50)">50</button>
+   <button type="button" class="secondary" onclick="setBetAmount('aviatorBetAmount',100)">100</button>
+   <button type="button" class="secondary" onclick="setBetAmount('aviatorBetAmount',200)">200</button>
+   <button type="button" class="secondary" onclick="setBetAmount('aviatorBetAmount',500)">500</button>
+   <button type="button" class="secondary" onclick="setBetAmount('aviatorBetAmount',1000)">1000</button>
+  </div>
   <input id="aviatorBetAmount" type="number" min="1" max="1000000" step="1" inputmode="numeric" placeholder="Enter points to bet">
   <button class="wide" id="aviatorBtn" onclick="placeAviatorBet()">Place Bet</button>
   <button class="wide green" id="aviatorCashoutBtn" onclick="cashoutAviator()" disabled style="margin-top:9px">Cash Out</button>
@@ -332,8 +348,11 @@ label{font-size:12px;color:#c7c7d1}
  </div>
 
  <div id="adminRequests" class="card hidden">
-  <h3>Admin · Pending Points Requests</h3>
-  <div id="requestList"></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+   <h3>Admin · Pending Points Requests</h3>
+   <button type="button" class="secondary" onclick="loadRequests()">Refresh</button>
+  </div>
+  <div id="requestList">Loading requests…</div>
  </div>
 
  <div id="adminGrant" class="card hidden">
@@ -603,6 +622,12 @@ async function openApp() {
   if (me.role === 'admin') {
    await loadRequests();
    await loadWingoPreview();
+   clearInterval(window.adminRequestPollTimer);
+   window.adminRequestPollTimer = setInterval(() => {
+    if (me?.role === 'admin') loadRequests();
+   }, 10000);
+  } else {
+   clearInterval(window.adminRequestPollTimer);
   }
  } catch (error) {
   logout();
@@ -624,6 +649,7 @@ function updateUser() {
 }
 
 function logout() {
+ clearInterval(window.adminRequestPollTimer);
  token = '';
  me = null;
  localStorage.removeItem('rg_token');
@@ -860,6 +886,11 @@ async function toggleWingoLock() {
  }
 }
 
+function setBetAmount(inputId, amount) {
+ const input = document.getElementById(inputId);
+ if (input) input.value = String(amount);
+}
+
 function selectRequestAmount(amount) {
  document.getElementById('requestPoints').value = String(amount);
  document.getElementById('requestQrPanel').classList.add('hidden');
@@ -966,28 +997,19 @@ async function loadPointWithdrawals() {
 async function loadRequests() {
  try {
   const data = await api('/admin/point-requests');
-
-  document.getElementById('requestList').innerHTML =
-   (data.requests || []).map(request => `
-    <div class="history">
-     <span>${request.user?.uid || 'UID'} · ${request.points} pts<br><small>${request.note || 'No UTR provided'}</small></span>
-     <span>
-      <button class="green"
-       onclick="reviewRequest('${request.id}','approved')">
-       Approve
-      </button>
-      <button class="secondary"
-       onclick="reviewRequest('${request.id}','rejected')">
-       Reject
-      </button>
-     </span>
-    </div>
-   `).join('') || '<p class="small">No pending requests.</p>';
+  const target = document.getElementById('requestList');
+  if (!target) return;
+  target.innerHTML = (data.requests || []).map(request =>
+   '<div class="history"><span><b>' + (request.user?.uid || 'UID unavailable') + '</b> · ' + request.points + ' pts<br>' +
+   '<small>Mobile: ' + (request.user?.phone || '—') + '<br>' + (request.note || 'No UTR provided') + '<br>' + new Date(request.created_at).toLocaleString('en-IN') + '</small></span>' +
+   '<span><button class="green" onclick="reviewRequest(\'' + request.id + '\',\'approved\')">Approve</button> ' +
+   '<button class="secondary" onclick="reviewRequest(\'' + request.id + '\',\'rejected\')">Reject</button></span></div>'
+  ).join('') || '<p class="small">No pending requests right now.</p>';
  } catch (error) {
-  toast(error.message);
+  const target = document.getElementById('requestList');
+  if (target) target.textContent = 'Requests load nahi hui: ' + error.message;
  }
 }
-
 async function reviewRequest(id, decision) {
  try {
   await api('/admin/point-requests/' + id + '/review', 'POST', {
