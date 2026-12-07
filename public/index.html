@@ -622,6 +622,7 @@ function updateUser() {
  document.getElementById('accountPhone').textContent = me.phone;
  document.getElementById('accountRole').textContent = me.role;
  document.getElementById('accountPoints').textContent = me.points;
+ document.getElementById('adminWithdrawals').classList.toggle('hidden', me.role !== 'admin');
 }
 
 function logout() {
