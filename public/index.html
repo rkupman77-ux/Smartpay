@@ -306,23 +306,29 @@ label{font-size:12px;color:#c7c7d1}
 
  <div class="card">
   <h3>Request Points</h3>
-
-
-  <div style="text-align:center;background:#fff;border-radius:14px;padding:14px;margin:14px 0;color:#111">
-   <h3 style="color:#173b83;margin:4px 0 10px">Paytm UPI QR</h3>
-   <img src="https://api.qrserver.com/v1/create-qr-code/?size=260x260&amp;data=upi%3A%2F%2Fpay%3Fpa%3Dpaytm.s32zchb%40pty%26pn%3DRajat%20Sharma%26cu%3DINR" alt="Optional Paytm UPI QR" width="240" height="240" style="max-width:100%">
-   <p style="color:#111;margin:8px 0 2px;font-weight:700">UPI ID: paytm.s32zchb@pty</p>
-
+  <p class="small">Select points amount</p>
+  <div style="display:flex;flex-wrap:wrap;gap:9px;margin:12px 0">
+   <button type="button" class="secondary" onclick="selectRequestAmount(500)">500</button>
+   <button type="button" class="secondary" onclick="selectRequestAmount(1000)">1000</button>
+   <button type="button" class="secondary" onclick="selectRequestAmount(1500)">1500</button>
+   <button type="button" class="secondary" onclick="selectRequestAmount(2000)">2000</button>
+   <button type="button" class="secondary" onclick="selectRequestAmount(3000)">3000</button>
   </div>
-
   <label>Points Amount</label>
-  <input id="requestPoints" type="number" min="1" max="1000000" placeholder="Enter points" oninput="updateRequestedPoints()">
+  <input id="requestPoints" type="number" min="1" max="1000000" placeholder="Select above or enter points" oninput="updateRequestedPoints()">
   <p id="qrRequestedAmount" class="small">Requested points: —</p>
-  <label>UTR Number (optional)</label>
-  <input id="requestUtr" type="text" maxlength="40" placeholder="Enter UTR if you have one">
-
-  <button class="wide" onclick="requestPoints()">Submit Points Request</button>
-  <p id="requestStatus" class="small"></p>
+  <button class="wide" type="button" onclick="openRequestPointsQr()">Request Points</button>
+  <div id="requestQrPanel" class="hidden">
+   <div style="text-align:center;background:#fff;border-radius:14px;padding:14px;margin:14px 0;color:#111">
+    <h3 style="color:#173b83;margin:4px 0 10px">Paytm UPI QR</h3>
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=260x260&amp;data=upi%3A%2F%2Fpay%3Fpa%3Dpaytm.s32zchb%40pty%26pn%3DRajat%20Sharma%26cu%3DINR" alt="Paytm UPI QR" width="240" height="240" style="max-width:100%">
+    <p style="color:#111;margin:8px 0 2px;font-weight:700">UPI ID: paytm.s32zchb@pty</p>
+   </div>
+   <label>UTR Number (optional)</label>
+   <input id="requestUtr" type="text" maxlength="40" placeholder="Enter UTR if you have one">
+   <button class="wide" onclick="submitPointsRequest()">Submit Points Request</button>
+   <p id="requestStatus" class="small"></p>
+  </div>
  </div>
 
  <div id="adminRequests" class="card hidden">
@@ -854,13 +860,30 @@ async function toggleWingoLock() {
  }
 }
 
+function selectRequestAmount(amount) {
+ document.getElementById('requestPoints').value = String(amount);
+ document.getElementById('requestQrPanel').classList.add('hidden');
+ document.getElementById('requestStatus').textContent = '';
+ updateRequestedPoints();
+}
+
 function updateRequestedPoints() {
  const amount = Math.floor(Number(document.getElementById('requestPoints').value));
  document.getElementById('qrRequestedAmount').textContent =
   amount > 0 ? 'Requested points: ' + amount.toLocaleString('en-IN') : 'Requested points: —';
 }
 
-async function requestPoints() {
+function openRequestPointsQr() {
+ const points = Math.floor(Number(document.getElementById('requestPoints').value));
+ if (!Number.isSafeInteger(points) || points < 1 || points > 1000000) {
+  toast('Select or enter a valid points amount first');
+  return;
+ }
+ document.getElementById('requestQrPanel').classList.remove('hidden');
+ document.getElementById('requestQrPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+async function submitPointsRequest() {
  try {
   const points = Math.floor(Number(document.getElementById('requestPoints').value));
   const utr = document.getElementById('requestUtr').value.trim();
@@ -871,6 +894,7 @@ async function requestPoints() {
   document.getElementById('requestStatus').textContent = data.message;
   document.getElementById('requestPoints').value = '';
   document.getElementById('requestUtr').value = '';
+  document.getElementById('requestQrPanel').classList.add('hidden');
   updateRequestedPoints();
   toast('Points request submitted for manual review');
  } catch (error) {
