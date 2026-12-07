@@ -391,6 +391,25 @@ app.post('/api/points/request', auth, async (req, res) => {
   });
 });
 
+/* ADMIN USER LOOKUP */
+
+app.get('/api/admin/users/by-uid-suffix', auth, adminOnly, async (req, res) => {
+  const suffix = String(req.query.last4 || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(suffix)) {
+    return res.status(400).json({ error: 'Enter exactly 4 UID characters' });
+  }
+
+  const { data, error } = await db
+    .from('game_users')
+    .select('uid,phone,points,role')
+    .ilike('uid', '%' + suffix)
+    .order('created_at', { ascending: false })
+    .limit(20);
+
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({ users: data || [] });
+});
+
 /* ADMIN REQUESTS */
 
 app.get('/api/admin/point-requests', auth, adminOnly, async (req, res) => {
