@@ -199,6 +199,7 @@ label{font-size:12px;color:#c7c7d1}
    <button onclick="showPage('wingo')">Wingo</button>
    <button onclick="showPage('aviator')">Aviator</button>
    <button class="secondary" onclick="showPage('deposit')">Deposit Points</button>
+   <button class="secondary" onclick="showPage('withdraw')">Withdrawal</button>
    <button class="secondary" onclick="showPage('account')">My Account</button>
    <button class="secondary" onclick="showPage('invite')">Invite Friends</button>
    <button class="secondary" onclick="showPage('customerService')">Customer Service</button>
@@ -360,12 +361,19 @@ label{font-size:12px;color:#c7c7d1}
 <section id="withdraw" class="page">
  <h2>Withdrawal</h2>
  <div class="card">
-  <h3>Withdrawal Option</h3>
-  <p class="small">
-   Withdrawal is displayed as an informational option only.
-   Points cannot be withdrawn, redeemed, or converted into money.
-  </p>
-  <button class="wide secondary" disabled>Withdrawal Unavailable</button>
+  <h3>Withdraw Points</h3>
+  <p class="small">Enter points and your UPI ID to submit. The entered points will be deducted from your game balance immediately. This is points-only: no money will be transferred to UPI.</p>
+  <div class="history"><span>Available points</span><b id="withdrawBalance">0</b></div>
+  <label>Enter Amount (points)</label>
+  <input id="withdrawAmount" type="number" min="1" max="1000000" step="1" placeholder="Enter points">
+  <label>UPI ID</label>
+  <input id="withdrawUpi" type="text" maxlength="120" placeholder="example@upi" autocomplete="off">
+  <button class="wide" onclick="submitPointWithdrawal()">Submit</button>
+  <p id="withdrawStatus" class="small" aria-live="polite"></p>
+ </div>
+ <div class="card">
+  <h3>Withdrawal History</h3>
+  <div id="withdrawHistory"><p class="small">Your submitted point deductions will appear here.</p></div>
  </div>
 </section>
 
@@ -642,6 +650,7 @@ function showPage(id) {
   aviatorPollInterval = null;
  }
  if (id === 'deposit' && me?.role === 'admin') loadRequests();
+ if (id === 'withdraw') loadPointWithdrawals();
  if (id === 'invite') loadReferrals();
 }
 
@@ -866,6 +875,49 @@ async function requestPoints() {
   toast('Points request submitted for manual review');
  } catch (error) {
   toast(error.message);
+ }
+}
+
+
+async function submitPointWithdrawal() {
+ try {
+  const points = Math.floor(Number(document.getElementById('withdrawAmount').value));
+  const upiId = document.getElementById('withdrawUpi').value.trim();
+  if (!Number.isSafeInteger(points) || points < 1 || points > 1000000) {
+   throw new Error('Enter a valid points amount');
+  }
+  if (!/^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$/.test(upiId)) {
+   throw new Error('Enter a valid UPI ID');
+  }
+  const data = await api('/withdrawals', 'POST', { points, upiId });
+  document.getElementById('withdrawStatus').textContent = data.message;
+  document.getElementById('withdrawAmount').value = '';
+  document.getElementById('withdrawUpi').value = '';
+  await reloadMe();
+  await loadPointWithdrawals();
+  toast(data.message);
+ } catch (error) {
+  toast(error.message);
+  document.getElementById('withdrawStatus').textContent = error.message;
+ }
+}
+
+async function loadPointWithdrawals() {
+ try {
+  const data = await api('/withdrawals');
+  const balance = document.getElementById('withdrawBalance');
+  if (balance) balance.textContent = Number(me?.points || 0).toLocaleString('en-IN');
+  const target = document.getElementById('withdrawHistory');
+  if (!target) return;
+  target.innerHTML = (data.withdrawals || []).map(item => `
+   <div class="history">
+    <span>${Number(item.points).toLocaleString('en-IN')} points deducted<br><small>${new Date(item.created_at).toLocaleString('en-IN')} · UPI: ${item.upi_id}</small></span>
+    <b>DEDUCTED</b>
+   </div>
+  `).join('') || '<p class="small">No withdrawal point deductions yet.</p>';
+ } catch (error) {
+  const target = document.getElementById('withdrawHistory');
+  if (target) target.textContent = error.message;
  }
 }
 
