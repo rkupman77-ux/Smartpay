@@ -417,6 +417,16 @@ app.post('/api/withdrawals', auth, async (req, res) => {
   });
 });
 
+app.get('/api/admin/withdrawals', auth, adminOnly, async (req, res) => {
+  const { data, error } = await db
+    .from('game_point_withdrawals')
+    .select('id,points,upi_id,status,created_at,user:game_users(phone,uid)')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({ withdrawals: data || [] });
+});
+
 app.get('/api/withdrawals', auth, async (req, res) => {
   const { data, error } = await db
     .from('game_point_withdrawals')
