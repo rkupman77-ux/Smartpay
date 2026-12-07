@@ -345,6 +345,15 @@ label{font-size:12px;color:#c7c7d1}
   <input id="grantAmount" type="number" min="1" placeholder="Points">
   <button class="wide" onclick="grantPoints()">Grant Points</button>
  </div>
+
+ <div id="adminUidLookup" class="card hidden">
+  <h3>Admin · Find User by UID</h3>
+  <p class="small">Enter the last 4 characters of the user's UID to identify their account.</p>
+  <label>Last 4 UID characters</label>
+  <input id="uidLastFour" type="text" maxlength="4" autocomplete="off" placeholder="e.g. 0749">
+  <button class="wide secondary" onclick="findUserByUidSuffix()">Find User</button>
+  <div id="uidLookupResults" style="margin-top:12px" aria-live="polite"></div>
+ </div>
 </section>
 
 <!-- WITHDRAWAL -->
@@ -570,7 +579,7 @@ async function openApp() {
   // This prevents an admin panel from remaining visible to the next user
   // on the same browser after the admin logs out.
   const isAdmin = me?.role === 'admin';
-  ['wingoLockPanel', 'wingoAdmin', 'adminRequests', 'adminGrant'].forEach(id => {
+  ['wingoLockPanel', 'wingoAdmin', 'adminRequests', 'adminGrant', 'adminUidLookup'].forEach(id => {
    const panel = document.getElementById(id);
    if (panel) panel.classList.toggle('hidden', !isAdmin);
   });
@@ -915,6 +924,40 @@ async function grantPoints() {
   await reloadMe();
  } catch (error) {
   toast(error.message);
+ }
+}
+
+async function findUserByUidSuffix() {
+ const suffix = document.getElementById('uidLastFour').value.trim().toUpperCase();
+ const output = document.getElementById('uidLookupResults');
+ output.textContent = '';
+ if (!/^[A-Z0-9]{4}$/.test(suffix)) {
+  output.textContent = 'Please enter exactly 4 UID characters.';
+  return;
+ }
+ try {
+  const data = await api('/admin/users/by-uid-suffix?last4=' + encodeURIComponent(suffix));
+  if (!data.users || !data.users.length) {
+   output.textContent = 'No user found with this UID ending.';
+   return;
+  }
+  data.users.forEach(user => {
+   const card = document.createElement('div');
+   card.className = 'history';
+   card.style.display = 'block';
+   const uid = document.createElement('div');
+   uid.textContent = 'UID: ' + user.uid;
+   const phone = document.createElement('div');
+   phone.textContent = 'Mobile: ' + user.phone;
+   const points = document.createElement('div');
+   points.textContent = 'Points: ' + Number(user.points || 0);
+   const role = document.createElement('div');
+   role.textContent = 'Role: ' + user.role;
+   [uid, phone, points, role].forEach(item => card.appendChild(item));
+   output.appendChild(card);
+  });
+ } catch (error) {
+  output.textContent = error.message;
  }
 }
 
