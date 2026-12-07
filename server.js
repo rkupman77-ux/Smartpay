@@ -111,7 +111,7 @@ const auth = async (req, res, next) => {
 
   const { data: user, error } = await db
     .from('game_users')
-    .select('id,phone,uid,role,points,created_at')
+    .select('id,phone,uid,role,points,created_at,referral_code')
     .eq('id', data.id)
     .maybeSingle();
 
@@ -136,7 +136,8 @@ function safeUser(user) {
     phone: user.phone,
     uid: user.uid,
     role: user.role,
-    points: Number(user.points || 0)
+    points: Number(user.points || 0),
+    referralCode: user.referral_code || null
   };
 }
 
@@ -224,7 +225,12 @@ app.post('/api/auth/register', async (req, res) => {
   try {
     const phone = normalizePhone(req.body.phone);
     const password = String(req.body.password || '');
+    const confirmPassword = String(req.body.confirmPassword || '');
+    const invitationCode = String(req.body.invitationCode || '').trim().toUpperCase();
 
+    if (password !== confirmPassword) {
+      return res.status(400).json({ error: 'Password and Confirm Password do not match' });
+    }
     if (!/^[0-9]{10,15}$/.test(phone) || password.length < 6) {
       return res.status(400).json({
         error: 'Valid phone and minimum 6 character password required'
@@ -241,6 +247,18 @@ app.post('/api/auth/register', async (req, res) => {
       return res.status(409).json({
         error: 'Phone number already registered'
       });
+    }
+
+    let inviter = null;
+    if (invitationCode) {
+      const { data: foundInviter, error: inviterError } = await db
+        .from('game_users')
+        .select('id')
+        .eq('referral_code', invitationCode)
+        .maybeSingle();
+      if (inviterError) return res.status(400).json({ error: inviterError.message });
+      if (!foundInviter) return res.status(400).json({ error: 'Invitation Code is invalid' });
+      inviter = foundInviter;
     }
 
     const role =
@@ -261,9 +279,11 @@ app.post('/api/auth/register', async (req, res) => {
         uid,
         password_hash: hashPassword(password),
         role,
-        points: 0
+        points: 0,
+        referral_code: 'RG' + crypto.randomBytes(5).toString('hex').toUpperCase(),
+        referred_by: inviter?.id || null
       })
-      .select('id,phone,uid,role,points')
+      .select('id,phone,uid,role,points,referral_code')
       .single();
 
     if (error) {
@@ -313,6 +333,20 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.get('/api/me', auth, (req, res) => {
   res.json({ user: safeUser(req.user) });
+});
+
+app.get('/api/referrals/me', auth, async (req, res) => {
+  const { data: invitedUsers, error } = await db
+    .from('game_users')
+    .select('uid,created_at')
+    .eq('referred_by', req.user.id)
+    .order('created_at', { ascending: false });
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({
+    referralCode: req.user.referral_code,
+    invitedCount: (invitedUsers || []).length,
+    invitedUsers: invitedUsers || []
+  });
 });
 
 app.get('/api/transactions', auth, async (req, res) => {
