@@ -149,7 +149,14 @@ label{font-size:12px;color:#c7c7d1}
   <input id="phone" type="tel" inputmode="tel" maxlength="18" autocomplete="tel" placeholder="Enter 10-digit mobile number">
 
   <label>Password</label>
-  <input id="password" type="password" placeholder="Minimum 6 characters">
+  <input id="password" type="password" autocomplete="new-password" placeholder="Minimum 6 characters">
+
+  <label>Confirm Password (registration)</label>
+  <input id="confirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter password">
+
+  <label>Invitation Code (optional)</label>
+  <input id="invitationCode" type="text" maxlength="24" placeholder="Enter invitation code if you have one">
+  <p id="authStatus" class="small"></p>
 
   <div class="grid">
    <button class="wide" onclick="login()">Login</button>
@@ -193,6 +200,7 @@ label{font-size:12px;color:#c7c7d1}
    <button onclick="showPage('aviator')">Aviator</button>
    <button class="secondary" onclick="showPage('deposit')">Deposit Points</button>
    <button class="secondary" onclick="showPage('account')">My Account</button>
+   <button class="secondary" onclick="showPage('invite')">Invite Friends</button>
    <button class="secondary" onclick="showPage('customerService')">Customer Service</button>
   </div>
  </div>
@@ -362,6 +370,27 @@ label{font-size:12px;color:#c7c7d1}
  </div>
 </section>
 
+<!-- INVITE FRIENDS -->
+<section id="invite" class="page">
+ <h2>Invite Friends</h2>
+ <div class="card">
+  <p class="small">Share your personal invitation code or link. Invitation is optional for new registrations.</p>
+  <label>Your Invitation Code</label>
+  <div class="row">
+   <input id="myReferralCode" readonly aria-label="Your invitation code">
+   <button class="secondary" onclick="copyReferralCode()">Copy</button>
+  </div>
+  <label>Your Invitation Link</label>
+  <input id="myReferralLink" readonly aria-label="Your invitation link">
+  <div class="grid">
+   <button class="wide" onclick="copyReferralLink()">Copy Link</button>
+   <button class="green wide" onclick="shareReferralLink()">Share Link</button>
+  </div>
+  <div class="history"><span>Friends joined using your code</span><b id="invitedCount">0</b></div>
+  <div id="invitedUsers" class="small">No invited accounts yet.</div>
+ </div>
+</section>
+
 <!-- CUSTOMER SERVICE -->
 <section id="customerService" class="page">
  <h2>Customer Service</h2>
@@ -394,6 +423,9 @@ label{font-size:12px;color:#c7c7d1}
  </button>
  <button data-page="account" onclick="showPage('account')">
   <strong>☻</strong>Account
+ </button>
+ <button data-page="invite" onclick="showPage('invite')">
+  <strong>↗</strong>Invite
  </button>
 </nav>
 
@@ -461,6 +493,8 @@ async function register() {
  const status = document.getElementById('authStatus');
  const phone = normalizeMobileInput(document.getElementById('phone').value);
  const password = document.getElementById('password').value;
+ const confirmPassword = document.getElementById('confirmPassword').value;
+ const invitationCode = document.getElementById('invitationCode').value.trim().toUpperCase();
  if (!/^[0-9]{10,15}$/.test(phone)) {
   const message = 'Mobile number mein 10–15 digits daalo.';
   if (status) status.textContent = message;
@@ -475,9 +509,16 @@ async function register() {
   document.getElementById('password').focus();
   return;
  }
+ if (password !== confirmPassword) {
+  const message = 'Password aur Confirm Password same hone chahiye.';
+  if (status) status.textContent = message;
+  toast(message);
+  document.getElementById('confirmPassword').focus();
+  return;
+ }
  if (status) status.textContent = 'Account ban raha hai…';
  try {
-  const data = await api('/auth/register', 'POST', { phone, password });
+  const data = await api('/auth/register', 'POST', { phone, password, confirmPassword, invitationCode });
   if (!data?.token || !data?.user) throw new Error('Registration response incomplete. Login karke dekhein.');
   if (status) status.textContent = 'Account ban gaya. App khul raha hai…';
   setSession(data);
@@ -571,6 +612,7 @@ function showPage(id) {
   aviatorPollInterval = null;
  }
  if (id === 'deposit' && me?.role === 'admin') loadRequests();
+ if (id === 'invite') loadReferrals();
 }
 
 function chooseWingoBet(type, value) {
@@ -828,6 +870,42 @@ async function reloadMe() {
  updateUser();
 }
 
+async function loadReferrals() {
+ try {
+  const data = await api('/referrals/me');
+  const code = data.referralCode || me?.referralCode || '';
+  const link = new URL(window.location.pathname, window.location.origin);
+  link.searchParams.set('invite', code);
+  document.getElementById('myReferralCode').value = code;
+  document.getElementById('myReferralLink').value = link.toString();
+  document.getElementById('invitedCount').textContent = Number(data.invitedCount || 0);
+  document.getElementById('invitedUsers').innerHTML = (data.invitedUsers || []).map(user =>
+   '<div class="history"><span>' + user.uid + '</span><b>' + new Date(user.created_at).toLocaleDateString('en-IN') + '</b></div>'
+  ).join('') || 'No invited accounts yet.';
+ } catch (error) { toast(error.message); }
+}
+
+function copyReferralCode() {
+ const code = document.getElementById('myReferralCode').value;
+ if (code) navigator.clipboard?.writeText(code).then(() => toast('Invitation code copied')).catch(() => toast('Copy failed'));
+}
+
+function copyReferralLink() {
+ const link = document.getElementById('myReferralLink').value;
+ if (link) navigator.clipboard?.writeText(link).then(() => toast('Invitation link copied')).catch(() => toast('Copy failed'));
+}
+
+async function shareReferralLink() {
+ const link = document.getElementById('myReferralLink').value;
+ if (!link) return;
+ const shareData = { title: 'Join Raja Game', text: 'Join me on Raja Game using my invitation link:', url: link };
+ if (navigator.share) {
+  try { await navigator.share(shareData); } catch (error) { if (error.name !== 'AbortError') toast('Sharing failed'); }
+ } else {
+  copyReferralLink();
+ }
+}
+
 async function loadTransactions() {
  try {
   const data = await api('/transactions');
@@ -926,6 +1004,10 @@ async function loadAviatorHistory() {
 }
 
 /* AUTO LOGIN */
+
+// Prefill an invitation code when a friend opens a shared invitation link.
+const inviteFromUrl = new URLSearchParams(window.location.search).get('invite');
+if (inviteFromUrl) document.getElementById('invitationCode').value = inviteFromUrl.toUpperCase();
 
 if (token) {
  openApp();
