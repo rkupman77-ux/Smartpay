@@ -391,6 +391,43 @@ app.post('/api/points/request', auth, async (req, res) => {
   });
 });
 
+
+/* POINTS WITHDRAWAL — points are deducted; no cash or UPI payment is sent */
+app.post('/api/withdrawals', auth, async (req, res) => {
+  const points = Math.floor(Number(req.body.points));
+  const upiId = String(req.body.upiId || '').trim();
+
+  if (!Number.isSafeInteger(points) || points < 1 || points > 1000000) {
+    return res.status(400).json({ error: 'Enter a valid points amount' });
+  }
+  if (upiId.length < 3 || upiId.length > 120 || !/^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$/.test(upiId)) {
+    return res.status(400).json({ error: 'Enter a valid UPI ID' });
+  }
+
+  const { data, error } = await db.rpc('submit_game_point_withdrawal', {
+    p_user_id: req.user.id,
+    p_points: points,
+    p_upi_id: upiId
+  });
+  if (error) return res.status(400).json({ error: error.message });
+
+  res.json({
+    withdrawal: data,
+    message: points.toLocaleString('en-IN') + ' points deducted successfully. No money was sent.'
+  });
+});
+
+app.get('/api/withdrawals', auth, async (req, res) => {
+  const { data, error } = await db
+    .from('game_point_withdrawals')
+    .select('id,points,upi_id,status,created_at')
+    .eq('user_id', req.user.id)
+    .order('created_at', { ascending: false })
+    .limit(30);
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({ withdrawals: data || [] });
+});
+
 /* ADMIN USER LOOKUP */
 
 app.get('/api/admin/users/by-uid-suffix', auth, adminOnly, async (req, res) => {
