@@ -141,47 +141,40 @@ function safeUser(user) {
   };
 }
 
-function periodAt(ms) {
+function periodAt(ms, mode = '1m') {
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
     hourCycle: 'h23'
   }).formatToParts(new Date(ms));
-
   const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
-
-  return `WG${p.year}${p.month}${p.day}${p.hour}${p.minute}`;
-}
-
-function minuteStart(ms) {
-  return Math.floor(ms / 60000) * 60000;
+  const stamp = `${p.year}${p.month}${p.day}${p.hour}${p.minute}${p.second}`;
+  return mode === '1m' ? `WG${stamp.slice(0,12)}` : `WG${mode}_${stamp}`;
 }
 
 async function ensureWingoPeriods() {
   const now = Date.now();
   const rows = [];
-
-  for (let i = 0; i < 12; i++) {
-    const start = minuteStart(now) + i * 60000;
-
-    rows.push({
-      period: periodAt(start),
-      starts_at: new Date(start).toISOString(),
-      ends_at: new Date(start + 60000).toISOString()
-    });
+  const modes = [
+    { id: '30s', ms: 30000, count: 60 },
+    { id: '1m', ms: 60000, count: 30 },
+    { id: '3m', ms: 180000, count: 20 },
+    { id: '5m', ms: 300000, count: 12 }
+  ];
+  for (const mode of modes) {
+    const first = Math.floor(now / mode.ms) * mode.ms;
+    for (let i = 0; i < mode.count; i++) {
+      const start = first + i * mode.ms;
+      rows.push({
+        period: periodAt(start, mode.id),
+        starts_at: new Date(start).toISOString(),
+        ends_at: new Date(start + mode.ms).toISOString()
+      });
+    }
   }
-
-  const { error } = await db
-    .from('wingo_rounds')
-    .upsert(rows, {
-      onConflict: 'period',
-      ignoreDuplicates: true
-    });
-
+  const { error } = await db.from('wingo_rounds').upsert(rows, {
+    onConflict: 'period', ignoreDuplicates: true
+  });
   if (error) console.error(error.message);
 }
 
@@ -502,11 +495,13 @@ app.get('/api/wingo', auth, async (req, res) => {
   await ensureWingoPeriods();
   await settleWingo();
 
-  const { data, error } = await db
-    .from('wingo_rounds')
-    .select('*')
-    .order('starts_at', { ascending: false })
-    .limit(30);
+  const mode = ['30s', '1m', '3m', '5m'].includes(String(req.query.mode || '1m'))
+    ? String(req.query.mode || '1m') : '1m';
+  const prefix = mode === '1m' ? 'WG' : `WG${mode}_`;
+  let roundsQuery = db.from('wingo_rounds').select('*')
+    .like('period', prefix + '%').order('starts_at', { ascending: false }).limit(30);
+  if (mode === '1m') roundsQuery = roundsQuery.not('period', 'like', 'WG%_%');
+  const { data, error } = await roundsQuery;
 
   if (error) return res.status(400).json({ error: error.message });
 
@@ -650,7 +645,7 @@ app.post('/api/wingo/bets', auth, async (req, res) => {
   const selection = req.body.selection;
   const amount = Math.floor(Number(req.body.amount));
 
-  if (!/^WG\d{12}$/.test(period) ||
+  if (!/^WG(?:\d{12}|(?:30s|3m|5m)_\d{14})$/.test(period) ||
       !['color', 'number', 'size'].includes(betType) ||
       !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) {
     return res.status(400).json({ error: 'Invalid bet details' });
