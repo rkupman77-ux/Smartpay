@@ -126,7 +126,42 @@ label{font-size:12px;color:#c7c7d1}
  background:#333;padding:11px 16px;border-radius:12px;
  z-index:30;display:none;max-width:90%;text-align:center
 }
-@media(min-width:650px){
+.wingo-page{max-width:720px}
+.wingo-topline{display:flex;align-items:center;justify-content:space-between}
+.wingo-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;background:#fff;border-radius:17px;padding:5px;margin:12px 0;color:#667}
+.wingo-mode{background:#f5f6fb;color:#7b8192;border-radius:13px;padding:10px 3px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:23px}
+.wingo-mode small{font-size:12px}.wingo-mode b{font-size:14px}
+.wingo-mode.active{background:linear-gradient(145deg,#4547ed,#3983f5);color:white}
+.wingo-period-card{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:15px;border-radius:16px;background:linear-gradient(115deg,#4548ec,#3988f5);color:#fff;margin:12px 0}
+.how-play{background:transparent;border:1px solid #ffffffaa;padding:7px 12px;font-size:13px;width:100%;margin-bottom:12px}
+.wingo-recent{display:flex;gap:5px;margin-top:12px;flex-wrap:wrap}
+.wingo-recent span{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#333;font-weight:900}
+.wingo-time{text-align:center;border-left:1px dashed #ffffff99;padding-left:8px}
+.wingo-time b{font-size:13px}.wingo-time .timer{font-size:32px;color:#fff;margin:7px 0}
+.wingo-time strong{font-size:12px;overflow-wrap:anywhere}
+.wingo-play-card{background:#fff;color:#202536;border-radius:17px;padding:14px;margin:12px 0}
+.wingo-color-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.wingo-color-row button{border-radius:9px;padding:15px 3px;font-size:16px}
+.wingo-color-row .green{background:#19ae69}.wingo-color-row .violet{background:#ae59df}.wingo-color-row .red{background:#f34f59}
+.wingo-number-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;background:#eef3fc;padding:10px;border-radius:13px;margin:14px 0}
+.number-ball{aspect-ratio:1;border-radius:50%;font-size:23px;padding:0;border:4px solid #ffffffaa;box-shadow:inset 0 0 0 3px #ffffff77}
+.number-ball.n0,.number-ball.n5{background:linear-gradient(135deg,#a34be6 45%,#fa5266 46%);color:#fff}
+.number-ball.n1,.number-ball.n3,.number-ball.n7,.number-ball.n9{background:#19b875;color:#fff}
+.number-ball.n2,.number-ball.n4,.number-ball.n6,.number-ball.n8{background:#ef4c58;color:#fff}
+.wingo-multipliers{display:grid;grid-template-columns:1.5fr repeat(6,1fr);gap:5px;margin:10px 0}
+.wingo-multipliers button{background:#edf1f8;color:#657084;padding:10px 2px;font-size:12px}
+.wingo-multipliers button.active{background:#16a96b;color:#fff}
+.wingo-multipliers button.random{background:#fff;border:1px solid #e65b65;color:#df5a65}
+.wingo-size-row{display:grid;grid-template-columns:1fr 1fr;margin:12px 0 4px}
+.wingo-size-row button{border-radius:0;background:#f5a64e;padding:14px;font-size:17px}
+.wingo-size-row button+button{background:#6b9fe8}
+.wingo-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.wingo-tabs button{background:#fff;color:#778;border:1px solid #e4e8f0;padding:12px 5px;font-size:13px}
+.wingo-tabs button.active{background:#4549e9;color:#fff}
+.wingo-tab-panel{background:#fff;color:#252a39}
+.wingo-tab-panel .history{color:#252a39;border-color:#e8ebf2}
+@media(max-width:390px){.wingo-multipliers{grid-template-columns:repeat(4,1fr)}.wingo-period-card{padding:11px}.wingo-time .timer{font-size:27px}}
+\n@media(min-width:650px){
  .grid{grid-template-columns:repeat(3,1fr)}
 }
 </style>
@@ -204,85 +239,80 @@ label{font-size:12px;color:#c7c7d1}
 </section>
 
 <!-- WINGO -->
-<section id="wingo" class="page">
- <div class="row between">
-  <h2>Wingo 1 Minute</h2>
+<section id="wingo" class="page wingo-page">
+ <div class="wingo-topline"><h2>Wingo</h2><span class="pill">POINTS GAME</span></div>
+ <div class="wingo-modes">
+  <button class="wingo-mode" data-mode="30s" onclick="changeWingoMode('30s',this)">◷<small>WinGo</small><b>30sec</b></button>
+  <button class="wingo-mode active" data-mode="1m" onclick="changeWingoMode('1m',this)">◷<small>WinGo</small><b>1Min</b></button>
+  <button class="wingo-mode" data-mode="3m" onclick="changeWingoMode('3m',this)">◷<small>WinGo</small><b>3Min</b></button>
+  <button class="wingo-mode" data-mode="5m" onclick="changeWingoMode('5m',this)">◷<small>WinGo</small><b>5Min</b></button>
  </div>
-
- <div class="card">
-  <div class="small" style="text-align:center">PERIOD NUMBER</div>
-  <h3 id="period" style="text-align:center;letter-spacing:1px">Loading…</h3>
-  <div id="timer" class="timer">01:00</div>
-  <p class="small" style="text-align:center">
-   Result is generated automatically and revealed after the period ends.
-  </p>
-
-  <div class="balls" id="balls"></div>
-
-  <div class="row between">
-   <span class="small">🔴 Red</span>
-   <span class="small">🟢 Green</span>
-   <span class="small">🟣 Violet</span>
+ <div class="wingo-period-card">
+  <div>
+   <button class="how-play" onclick="toast('Choose a colour, number or Big/Small, select points and place your bet before the timer ends.')">▤ How to play</button>
+   <div class="small" id="wingoModeName">WinGo 1 Min</div>
+   <div id="wingoRecentResults" class="wingo-recent"></div>
+  </div>
+  <div class="wingo-time">
+   <b>Time remaining</b>
+   <div id="timer" class="timer">01:00</div>
+   <strong id="period">Loading…</strong>
   </div>
  </div>
-
- <div class="card" id="wingoBetCard">
-  <h3>Place Points Bet</h3>
-  <p class="small">Choose Red, Green, Violet or a number from 0 to 9.</p>
-  <div class="grid" id="wingoColorChoices">
-   <button class="secondary" onclick="chooseWingoBet('color','red')">🔴 Red</button>
-   <button class="secondary" onclick="chooseWingoBet('color','green')">🟢 Green</button>
-   <button class="secondary" onclick="chooseWingoBet('color','violet')">🟣 Violet</button>
+ <div class="wingo-play-card" id="wingoBetCard">
+  <div class="wingo-color-row" id="wingoColorChoices">
+   <button class="green" onclick="chooseWingoBet('color','green')">Green</button>
+   <button class="violet" onclick="chooseWingoBet('color','violet')">Violet</button>
+   <button class="red" onclick="chooseWingoBet('color','red')">Red</button>
   </div>
-  <label style="display:block;margin-top:12px">Big / Small</label>
-  <div class="grid" id="wingoSizeChoices">
-   <button class="secondary" onclick="chooseWingoBet('size','big')">BIG (5–9)</button>
-   <button class="secondary" onclick="chooseWingoBet('size','small')">SMALL (0–4)</button>
+  <div class="wingo-number-grid" id="wingoNumberChoices">
+   <button class="number-ball n0" onclick="chooseWingoBet('number','0')">0</button>
+   <button class="number-ball n1" onclick="chooseWingoBet('number','1')">1</button>
+   <button class="number-ball n2" onclick="chooseWingoBet('number','2')">2</button>
+   <button class="number-ball n3" onclick="chooseWingoBet('number','3')">3</button>
+   <button class="number-ball n4" onclick="chooseWingoBet('number','4')">4</button>
+   <button class="number-ball n5" onclick="chooseWingoBet('number','5')">5</button>
+   <button class="number-ball n6" onclick="chooseWingoBet('number','6')">6</button>
+   <button class="number-ball n7" onclick="chooseWingoBet('number','7')">7</button>
+   <button class="number-ball n8" onclick="chooseWingoBet('number','8')">8</button>
+   <button class="number-ball n9" onclick="chooseWingoBet('number','9')">9</button>
   </div>
-  <label style="display:block;margin-top:12px">Choose Number</label>
-  <div class="grid" id="wingoNumberChoices">
-   <button class="secondary" onclick="chooseWingoBet('number','0')">0</button><button class="secondary" onclick="chooseWingoBet('number','1')">1</button><button class="secondary" onclick="chooseWingoBet('number','2')">2</button><button class="secondary" onclick="chooseWingoBet('number','3')">3</button><button class="secondary" onclick="chooseWingoBet('number','4')">4</button><button class="secondary" onclick="chooseWingoBet('number','5')">5</button><button class="secondary" onclick="chooseWingoBet('number','6')">6</button><button class="secondary" onclick="chooseWingoBet('number','7')">7</button><button class="secondary" onclick="chooseWingoBet('number','8')">8</button><button class="secondary" onclick="chooseWingoBet('number','9')">9</button>
+  <div class="wingo-multipliers">
+   <button class="random" onclick="chooseWingoRandom()">Random</button>
+   <button class="active" onclick="setWingoStake(1,this)">X1</button>
+   <button onclick="setWingoStake(5,this)">X5</button>
+   <button onclick="setWingoStake(10,this)">X10</button>
+   <button onclick="setWingoStake(20,this)">X20</button>
+   <button onclick="setWingoStake(50,this)">X50</button>
+   <button onclick="setWingoStake(100,this)">X100</button>
   </div>
-  <p id="selectedWingoBet" class="small">No selection yet</p>
+  <div class="wingo-size-row" id="wingoSizeChoices">
+   <button onclick="chooseWingoBet('size','big')">Big</button>
+   <button onclick="chooseWingoBet('size','small')">Small</button>
+  </div>
+  <p id="selectedWingoBet" class="small">Choose a colour, number or size</p>
   <label>Bet Amount (Points)</label>
-  <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">
-   <button type="button" class="secondary" onclick="setBetAmount('wingoBetAmount',10)">10</button>
-   <button type="button" class="secondary" onclick="setBetAmount('wingoBetAmount',50)">50</button>
-   <button type="button" class="secondary" onclick="setBetAmount('wingoBetAmount',100)">100</button>
-   <button type="button" class="secondary" onclick="setBetAmount('wingoBetAmount',200)">200</button>
-   <button type="button" class="secondary" onclick="setBetAmount('wingoBetAmount',500)">500</button>
-   <button type="button" class="secondary" onclick="setBetAmount('wingoBetAmount',1000)">1000</button>
-  </div>
-  <input id="wingoBetAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter points to bet">
+  <input id="wingoBetAmount" type="number" min="1" step="1" inputmode="numeric" value="10" placeholder="Enter points to bet">
   <button class="wide" onclick="placeWingoBet()">Place Bet</button>
   <div id="myWingoBets" class="small" style="margin-top:10px">Your bets will appear here.</div>
  </div>
-
  <div id="wingoWinBanner" class="win-banner wingo-win-banner"></div>
-
- <div class="card">
-  <h3>Bet History</h3>
-  <div id="betHistory"><p class="small">Your previous bets will appear here.</p></div>
+ <div class="wingo-tabs">
+  <button class="active" onclick="showWingoTab('history',this)">Game history</button>
+  <button onclick="showWingoTab('chart',this)">Chart</button>
+  <button onclick="showWingoTab('follow',this)">Follow Strategy</button>
  </div>
-
- <div class="card">
-  <h3>Period History</h3>
-  <div id="wingoHistory"></div>
- </div>
-
+ <div class="card wingo-tab-panel" id="wingoDataPanel"><div id="wingoHistory"></div></div>
+ <div class="card"><h3>My Bet History</h3><div id="betHistory"><p class="small">Your previous bets will appear here.</p></div></div>
  <div id="wingoLockPanel" class="card hidden">
-  <h3>Game Lock Control</h3>
-  <p class="small">Pause or resume new Wingo bets. Results remain automatically generated.</p>
+  <h3>Game Lock Control</h3><p class="small">Pause or resume new Wingo bets. Results remain automatically generated.</p>
   <button id="wingoLockButton" class="wide secondary" onclick="toggleWingoLock()">Loading lock status…</button>
  </div>
-
  <div id="wingoAdmin" class="card hidden">
-  <h3>Admin · Upcoming Wingo Preview</h3>
-  <p class="small">A random 2–3 of the next 10 non-cash points rounds are scheduled. Only the admin account can view this preview.</p>
+  <h3>Admin · Upcoming Wingo Preview</h3><p class="small">Random future non-cash points rounds. Only the admin account can view this preview.</p>
   <button class="wide" onclick="scheduleWingoPreview()">Schedule / View Next 10</button>
   <div id="wingoPreviewList" style="margin-top:10px"><p class="small">No upcoming preview loaded.</p></div>
  </div>
-
 </section>
 
 <!-- AVIATOR -->
@@ -486,7 +516,7 @@ let aviatorRefreshBusy = false;
 let aviatorRoundState = null;
 let aviatorMyBet = null;
 let aviatorHistoryKey = '';
-let selectedWingoBet = null;
+let selectedWingoBet = null;\nlet selectedWingoMode = '1m';\nlet wingoStakeMultiplier = 1;\nlet lastWingoData = null;
 let wingoWinBannerTimer = null;
 let lastWingoWinBannerId = '';
 
@@ -692,7 +722,7 @@ function chooseWingoBet(type, value) {
   'Selected: ' + (type === 'number' ? 'Number ' + value : String(value).toUpperCase());
 }
 
-async function placeWingoBet() {
+function changeWingoMode(mode, button) {\n selectedWingoMode = mode;\n document.querySelectorAll('.wingo-mode').forEach(el => el.classList.toggle('active', el.dataset.mode === mode));\n document.getElementById('wingoModeName').textContent = 'WinGo ' + ({'30s':'30 Sec','1m':'1 Min','3m':'3 Min','5m':'5 Min'}[mode]);\n refreshWingo();\n}\n\nfunction setWingoStake(multiplier, button) {\n wingoStakeMultiplier = multiplier;\n document.querySelectorAll('.wingo-multipliers button').forEach(el => el.classList.remove('active'));\n button.classList.add('active');\n const base = Math.max(1, Math.floor(Number(document.getElementById('wingoBetAmount').value) || 10));\n document.getElementById('wingoBetAmount').value = Math.min(1000000, base * multiplier);\n}\n\nfunction chooseWingoRandom() {\n const choices = [{type:'color',value:'green'},{type:'color',value:'violet'},{type:'color',value:'red'},...Array.from({length:10},(_,i)=>({type:'number',value:String(i)})),{type:'size',value:'big'},{type:'size',value:'small'}];\n const pick = choices[Math.floor(Math.random()*choices.length)];\n chooseWingoBet(pick.type,pick.value);\n}\n\nfunction showWingoTab(tab, button) {\n document.querySelectorAll('.wingo-tabs button').forEach(el => el.classList.remove('active'));\n button.classList.add('active');\n const target = document.getElementById('wingoHistory');\n const rounds = (lastWingoData?.rounds || []).filter(r => r.completed);\n if (tab === 'history') {\n  target.innerHTML = rounds.slice(0,20).map(r => '<div class=\"history\"><span>'+r.period+'</span><b>'+r.result+'</b></div>').join('') || '<p class=\"small\">No completed periods yet.</p>';\n } else if (tab === 'chart') {\n  target.innerHTML = '<h3>Recent result chart</h3><div class=\"wingo-number-grid\">' + rounds.slice(0,20).map(r => '<div class=\"number-ball n'+r.result+'\">'+r.result+'</div>').join('') + '</div><p class=\"small\">Chart is based on completed results only; it does not predict future results.</p>';\n } else {\n  const counts = rounds.slice(0,20).reduce((a,r) => { a[Number(r.result)>=5?'Big':'Small']++; return a; },{Big:0,Small:0});\n  target.innerHTML = '<h3>Recent outcomes</h3><div class=\"history\"><span>Big (5–9)</span><b>'+counts.Big+'</b></div><div class=\"history\"><span>Small (0–4)</span><b>'+counts.Small+'</b></div><p class=\"small\">Follow Strategy shows historical counts only. It cannot guarantee or forecast a result.</p>';\n }\n}\n\nasync function placeWingoBet() {
  try {
   if (!selectedWingoBet) throw new Error('Choose Red, Green, Violet or a number first');
   const amount = Math.floor(Number(document.getElementById('wingoBetAmount').value));
@@ -721,7 +751,7 @@ function ballClass(number) {
 
 async function refreshWingo() {
  try {
-  const data = await api('/wingo');
+  const data = await api('/wingo?mode=' + encodeURIComponent(selectedWingoMode));\n  lastWingoData = data;
   const current = data.current;
 
   if (!current) return;
