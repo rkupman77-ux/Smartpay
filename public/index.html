@@ -886,18 +886,12 @@ async function refreshWingo() {
   drawTimer();
   wingoTimer = setInterval(drawTimer, 250);
 
-  const ballsElement = document.getElementById('balls');
-  ballsElement.innerHTML = '';
+  // Number choices are already rendered in the Wingo bet card.
+  // Avoid updating a missing #balls element on this page.
 
-  for (let i = 0; i < 10; i++) {
-   const ball = document.createElement('div');
-   ball.className = 'ball ' + ballClass(i);
-   ball.textContent = i;
-   ballsElement.appendChild(ball);
-  }
-
-  document.getElementById('wingoHistory').innerHTML =
-   (data.rounds || [])
+  const historyElement = document.getElementById('wingoHistory');
+  if (historyElement) {
+   historyElement.innerHTML = (data.rounds || [])
     .filter(round => round.completed)
     .slice(0, 12)
     .map(round => `
@@ -906,6 +900,7 @@ async function refreshWingo() {
       <b>${round.result}</b>
      </div>
     `).join('') || '<p class="small">No completed periods yet.</p>';
+  }
   await loadBetHistory();
 
  } catch (error) {
