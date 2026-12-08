@@ -510,8 +510,11 @@ app.get('/api/wingo', auth, async (req, res) => {
 
   const now = Date.now();
   const modePattern = mode === '1m'
-    ? /^WG\d{12}$/
-    : new RegExp('^WG' + mode + '_\d{14}
+    ? /^WG\\d{12}$/
+    : new RegExp('^WG' + mode + '_\\d{14}$');
+  const modeRows = (data || []).filter(round => modePattern.test(String(round.period)));
+
+  const rounds = modeRows.map(round => ({
     period: round.period,
     startsAt: round.starts_at,
     endsAt: round.ends_at,
