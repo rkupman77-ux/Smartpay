@@ -158,6 +158,9 @@ label{font-size:12px;color:#c7c7d1}
 .wingo-size-row{display:grid;grid-template-columns:1fr 1fr;margin:12px 0 4px}
 .wingo-size-row button{border-radius:0;background:#f5a64e;padding:14px;font-size:17px}
 .wingo-size-row button+button{background:#6b9fe8}
+ .wingo-color-row button.bet-selected,.wingo-number-grid button.bet-selected,.wingo-size-row button.bet-selected{outline:3px solid #17243b;outline-offset:2px;box-shadow:0 0 0 4px #f6c94c,0 5px 14px #15213b55;transform:translateY(-2px);filter:brightness(1.08)}
+ .wingo-number-grid button.bet-selected{border-color:#f6c94c}
+ .wingo-play-card button:focus-visible{outline:3px solid #f6c94c;outline-offset:2px}
 .wingo-chart-head,.wingo-chart-row{display:grid;grid-template-columns:1.5fr .7fr 1fr 1fr;gap:5px;align-items:center;padding:10px 4px;border-bottom:1px solid #e8ebf2;font-size:12px}
 .wingo-chart-head{font-weight:800;color:#7a8192}.wingo-chart-row b{text-align:center}
 .wingo-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
@@ -293,7 +296,6 @@ label{font-size:12px;color:#c7c7d1}
    <button class="active" onclick="setWingoStake(1,this)">X1</button>
    <button onclick="setWingoStake(5,this)">X5</button>
    <button onclick="setWingoStake(10,this)">X10</button>
-   <button onclick="setWingoStake(20,this)">X20</button>
    <button onclick="setWingoStake(50,this)">X50</button>
    <button onclick="setWingoStake(100,this)">X100</button>
   </div>
@@ -736,6 +738,18 @@ function showPage(id) {
 
 function chooseWingoBet(type, value) {
  selectedWingoBet = { type, value: type === 'number' ? Number(value) : String(value) };
+ document.querySelectorAll('#wingoColorChoices button,#wingoNumberChoices button,#wingoSizeChoices button').forEach(el => {
+  el.classList.remove('bet-selected');
+  el.setAttribute('aria-pressed', 'false');
+ });
+ const group = type === 'color' ? '#wingoColorChoices' : type === 'number' ? '#wingoNumberChoices' : '#wingoSizeChoices';
+ const selected = Array.from(document.querySelectorAll(group + ' button')).find(el =>
+  el.textContent.trim().toLowerCase() === String(value).toLowerCase()
+ );
+ if (selected) {
+  selected.classList.add('bet-selected');
+  selected.setAttribute('aria-pressed', 'true');
+ }
  document.getElementById('selectedWingoBet').textContent =
   'Selected: ' + (type === 'number' ? 'Number ' + value : String(value).toUpperCase());
 }
