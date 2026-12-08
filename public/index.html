@@ -161,7 +161,8 @@ label{font-size:12px;color:#c7c7d1}
 .wingo-tab-panel{background:#fff;color:#252a39}
 .wingo-tab-panel .history{color:#252a39;border-color:#e8ebf2}
 @media(max-width:390px){.wingo-multipliers{grid-template-columns:repeat(4,1fr)}.wingo-period-card{padding:11px}.wingo-time .timer{font-size:27px}}
-\n@media(min-width:650px){
+
+@media(min-width:650px){
  .grid{grid-template-columns:repeat(3,1fr)}
 }
 </style>
@@ -516,7 +517,10 @@ let aviatorRefreshBusy = false;
 let aviatorRoundState = null;
 let aviatorMyBet = null;
 let aviatorHistoryKey = '';
-let selectedWingoBet = null;\nlet selectedWingoMode = '1m';\nlet wingoStakeMultiplier = 1;\nlet lastWingoData = null;
+let selectedWingoBet = null;
+let selectedWingoMode = '1m';
+let wingoStakeMultiplier = 1;
+let lastWingoData = null;
 let wingoWinBannerTimer = null;
 let lastWingoWinBannerId = '';
 
@@ -722,7 +726,42 @@ function chooseWingoBet(type, value) {
   'Selected: ' + (type === 'number' ? 'Number ' + value : String(value).toUpperCase());
 }
 
-function changeWingoMode(mode, button) {\n selectedWingoMode = mode;\n document.querySelectorAll('.wingo-mode').forEach(el => el.classList.toggle('active', el.dataset.mode === mode));\n document.getElementById('wingoModeName').textContent = 'WinGo ' + ({'30s':'30 Sec','1m':'1 Min','3m':'3 Min','5m':'5 Min'}[mode]);\n refreshWingo();\n}\n\nfunction setWingoStake(multiplier, button) {\n wingoStakeMultiplier = multiplier;\n document.querySelectorAll('.wingo-multipliers button').forEach(el => el.classList.remove('active'));\n button.classList.add('active');\n const base = Math.max(1, Math.floor(Number(document.getElementById('wingoBetAmount').value) || 10));\n document.getElementById('wingoBetAmount').value = Math.min(1000000, base * multiplier);\n}\n\nfunction chooseWingoRandom() {\n const choices = [{type:'color',value:'green'},{type:'color',value:'violet'},{type:'color',value:'red'},...Array.from({length:10},(_,i)=>({type:'number',value:String(i)})),{type:'size',value:'big'},{type:'size',value:'small'}];\n const pick = choices[Math.floor(Math.random()*choices.length)];\n chooseWingoBet(pick.type,pick.value);\n}\n\nfunction showWingoTab(tab, button) {\n document.querySelectorAll('.wingo-tabs button').forEach(el => el.classList.remove('active'));\n button.classList.add('active');\n const target = document.getElementById('wingoHistory');\n const rounds = (lastWingoData?.rounds || []).filter(r => r.completed);\n if (tab === 'history') {\n  target.innerHTML = rounds.slice(0,20).map(r => '<div class=\"history\"><span>'+r.period+'</span><b>'+r.result+'</b></div>').join('') || '<p class=\"small\">No completed periods yet.</p>';\n } else if (tab === 'chart') {\n  target.innerHTML = '<h3>Recent result chart</h3><div class=\"wingo-number-grid\">' + rounds.slice(0,20).map(r => '<div class=\"number-ball n'+r.result+'\">'+r.result+'</div>').join('') + '</div><p class=\"small\">Chart is based on completed results only; it does not predict future results.</p>';\n } else {\n  const counts = rounds.slice(0,20).reduce((a,r) => { a[Number(r.result)>=5?'Big':'Small']++; return a; },{Big:0,Small:0});\n  target.innerHTML = '<h3>Recent outcomes</h3><div class=\"history\"><span>Big (5–9)</span><b>'+counts.Big+'</b></div><div class=\"history\"><span>Small (0–4)</span><b>'+counts.Small+'</b></div><p class=\"small\">Follow Strategy shows historical counts only. It cannot guarantee or forecast a result.</p>';\n }\n}\n\nasync function placeWingoBet() {
+function changeWingoMode(mode, button) {
+ selectedWingoMode = mode;
+ document.querySelectorAll('.wingo-mode').forEach(el => el.classList.toggle('active', el.dataset.mode === mode));
+ document.getElementById('wingoModeName').textContent = 'WinGo ' + ({'30s':'30 Sec','1m':'1 Min','3m':'3 Min','5m':'5 Min'}[mode]);
+ refreshWingo();
+}
+
+function setWingoStake(multiplier, button) {
+ wingoStakeMultiplier = multiplier;
+ document.querySelectorAll('.wingo-multipliers button').forEach(el => el.classList.remove('active'));
+ button.classList.add('active');
+ document.getElementById('wingoBetAmount').value = 10 * multiplier;
+}
+
+function chooseWingoRandom() {
+ const choices = [{type:'color',value:'green'},{type:'color',value:'violet'},{type:'color',value:'red'},...Array.from({length:10},(_,i)=>({type:'number',value:String(i)})),{type:'size',value:'big'},{type:'size',value:'small'}];
+ const pick = choices[Math.floor(Math.random()*choices.length)];
+ chooseWingoBet(pick.type,pick.value);
+}
+
+function showWingoTab(tab, button) {
+ document.querySelectorAll('.wingo-tabs button').forEach(el => el.classList.remove('active'));
+ button.classList.add('active');
+ const target = document.getElementById('wingoHistory');
+ const rounds = (lastWingoData?.rounds || []).filter(r => r.completed);
+ if (tab === 'history') {
+  target.innerHTML = rounds.slice(0,20).map(r => '<div class=\"history\"><span>'+r.period+'</span><b>'+r.result+'</b></div>').join('') || '<p class=\"small\">No completed periods yet.</p>';
+ } else if (tab === 'chart') {
+  target.innerHTML = '<h3>Recent result chart</h3><div class=\"wingo-number-grid\">' + rounds.slice(0,20).map(r => '<div class=\"number-ball n'+r.result+'\">'+r.result+'</div>').join('') + '</div><p class=\"small\">Chart is based on completed results only; it does not predict future results.</p>';
+ } else {
+  const counts = rounds.slice(0,20).reduce((a,r) => { a[Number(r.result)>=5?'Big':'Small']++; return a; },{Big:0,Small:0});
+  target.innerHTML = '<h3>Recent outcomes</h3><div class=\"history\"><span>Big (5–9)</span><b>'+counts.Big+'</b></div><div class=\"history\"><span>Small (0–4)</span><b>'+counts.Small+'</b></div><p class=\"small\">Follow Strategy shows historical counts only. It cannot guarantee or forecast a result.</p>';
+ }
+}
+
+async function placeWingoBet() {
  try {
   if (!selectedWingoBet) throw new Error('Choose Red, Green, Violet or a number first');
   const amount = Math.floor(Number(document.getElementById('wingoBetAmount').value));
@@ -751,7 +790,8 @@ function ballClass(number) {
 
 async function refreshWingo() {
  try {
-  const data = await api('/wingo?mode=' + encodeURIComponent(selectedWingoMode));\n  lastWingoData = data;
+  const data = await api('/wingo?mode=' + encodeURIComponent(selectedWingoMode));
+  lastWingoData = data;
   const current = data.current;
 
   if (!current) return;
@@ -785,8 +825,10 @@ async function refreshWingo() {
 
    const seconds = Math.ceil(left / 1000);
 
+   const minutes = Math.floor(seconds / 60);
+   const remainder = seconds % 60;
    document.getElementById('timer').textContent =
-    '00:' + String(seconds).padStart(2, '0');
+    String(minutes).padStart(2, '0') + ':' + String(remainder).padStart(2, '0');
    if (seconds <= 5 && seconds > 0 && window.lastWingoBeep !== seconds) {
     window.lastWingoBeep = seconds;
     try {
