@@ -151,10 +151,11 @@ label{font-size:12px;color:#c7c7d1}
 .number-ball.n0,.number-ball.n5{background:linear-gradient(135deg,#a34be6 45%,#fa5266 46%);color:#fff}
 .number-ball.n1,.number-ball.n3,.number-ball.n7,.number-ball.n9{background:#19b875;color:#fff}
 .number-ball.n2,.number-ball.n4,.number-ball.n6,.number-ball.n8{background:#ef4c58;color:#fff}
-.wingo-multipliers{display:grid;grid-template-columns:1.5fr repeat(6,1fr);gap:5px;margin:10px 0}
-.wingo-multipliers button{background:#edf1f8;color:#657084;padding:10px 2px;font-size:12px}
-.wingo-multipliers button.active{background:#16a96b;color:#fff}
-.wingo-multipliers button.random{background:#fff;border:1px solid #e65b65;color:#df5a65}
+.wingo-stakes{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}
+.wingo-stakes button{background:#edf1f8;color:#657084;padding:11px 4px;font-size:14px;border:1px solid #dfe5ef}
+.wingo-stakes button.active{background:#16a96b;color:#fff;border-color:#16a96b}
+.wingo-random-row{margin:8px 0}
+.wingo-random-row button{background:#fff;border:1px solid #e65b65;color:#df5a65;width:100%;padding:10px}
 .wingo-size-row{display:grid;grid-template-columns:1fr 1fr;margin:12px 0 4px}
 .wingo-size-row button{border-radius:0;background:#f5a64e;padding:14px;font-size:17px}
 .wingo-size-row button+button{background:#6b9fe8}
@@ -291,21 +292,22 @@ label{font-size:12px;color:#c7c7d1}
    <button class="number-ball n8" onclick="chooseWingoBet('number','8')">8</button>
    <button class="number-ball n9" onclick="chooseWingoBet('number','9')">9</button>
   </div>
-  <div class="wingo-multipliers">
-   <button class="random" onclick="chooseWingoRandom()">Random</button>
-   <button class="active" onclick="setWingoStake(1,this)">X1</button>
-   <button onclick="setWingoStake(5,this)">X5</button>
-   <button onclick="setWingoStake(10,this)">X10</button>
-   <button onclick="setWingoStake(50,this)">X50</button>
-   <button onclick="setWingoStake(100,this)">X100</button>
+  <div class="wingo-stakes" id="wingoStakeChoices">
+   <button class="active" type="button" onclick="setWingoStake(10,this)">10</button>
+   <button type="button" onclick="setWingoStake(50,this)">50</button>
+   <button type="button" onclick="setWingoStake(100,this)">100</button>
+   <button type="button" onclick="setWingoStake(200,this)">200</button>
+   <button type="button" onclick="setWingoStake(500,this)">500</button>
+   <button type="button" onclick="setWingoStake(1000,this)">1000</button>
   </div>
+  <div class="wingo-random-row"><button type="button" onclick="chooseWingoRandom()">Random</button></div>
   <div class="wingo-size-row" id="wingoSizeChoices">
    <button onclick="chooseWingoBet('size','big')">Big</button>
    <button onclick="chooseWingoBet('size','small')">Small</button>
   </div>
   <p id="selectedWingoBet" class="small">Choose a colour, number or size</p>
   <label>Bet Amount (Points)</label>
-  <input id="wingoBetAmount" type="number" min="1" step="1" inputmode="numeric" value="10" placeholder="Enter points to bet">
+  <input id="wingoBetAmount" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="10" placeholder="Enter points to bet" oninput="clearWingoStakeChoice()">
   <button class="wide" onclick="placeWingoBet()">Place Bet</button>
   <div id="myWingoBets" class="small" style="margin-top:10px">Your bets will appear here.</div>
  </div>
@@ -761,11 +763,15 @@ function changeWingoMode(mode, button) {
  refreshWingo();
 }
 
-function setWingoStake(multiplier, button) {
- wingoStakeMultiplier = multiplier;
- document.querySelectorAll('.wingo-multipliers button').forEach(el => el.classList.remove('active'));
+function setWingoStake(amount, button) {
+ wingoStakeMultiplier = 1;
+ document.querySelectorAll('#wingoStakeChoices button').forEach(el => el.classList.remove('active'));
  button.classList.add('active');
- document.getElementById('wingoBetAmount').value = 10 * multiplier;
+ document.getElementById('wingoBetAmount').value = amount;
+}
+
+function clearWingoStakeChoice() {
+ document.querySelectorAll('#wingoStakeChoices button').forEach(el => el.classList.remove('active'));
 }
 
 function chooseWingoRandom() {
@@ -811,16 +817,24 @@ async function placeWingoBet() {
   if (!selectedWingoBet) throw new Error('Choose Red, Green, Violet or a number first');
   const amount = Math.floor(Number(document.getElementById('wingoBetAmount').value));
   if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('Enter a valid points amount');
-  const data = await api('/wingo/bets', 'POST', {
-   period: document.getElementById('period').textContent,
-   betType: selectedWingoBet.type,
-   selection: selectedWingoBet.value,
-   amount
-  });
-  document.getElementById('wingoBetAmount').value = '';
-  await reloadMe();
-  toast('Bet placed · ' + amount + ' points deducted');
-  await refreshWingo();
+  const placeButton = document.querySelector('#wingoBetCard button.wide');
+  if (placeButton?.disabled) throw new Error('Betting is not available right now');
+  if (placeButton) { placeButton.disabled = true; placeButton.textContent = 'Placing Bet…'; }
+  try {
+   await api('/wingo/bets', 'POST', {
+    period: document.getElementById('period').textContent,
+    betType: selectedWingoBet.type,
+    selection: selectedWingoBet.value,
+    amount
+   });
+   document.getElementById('wingoBetAmount').value = '';
+   clearWingoStakeChoice();
+   await reloadMe();
+   toast('Bet placed · ' + amount + ' points deducted');
+   await refreshWingo();
+  } finally {
+   if (placeButton) { placeButton.disabled = false; placeButton.textContent = 'Place Bet'; }
+  }
  } catch (error) {
   toast(error.message);
  }
