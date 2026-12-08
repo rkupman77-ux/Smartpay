@@ -497,17 +497,20 @@ app.get('/api/wingo', auth, async (req, res) => {
 
   const mode = ['30s', '1m', '3m', '5m'].includes(String(req.query.mode || '1m'))
     ? String(req.query.mode || '1m') : '1m';
-  const prefix = mode === '1m' ? 'WG' : `WG${mode}_`;
-  let roundsQuery = db.from('wingo_rounds').select('*')
-    .like('period', prefix + '%').order('starts_at', { ascending: false }).limit(30);
-  if (mode === '1m') roundsQuery = roundsQuery.not('period', 'like', 'WG%_%');
-  const { data, error } = await roundsQuery;
+  // SQL LIKE treats "_" as a wildcard, so the previous 1m filter could
+  // return WG3m_/WG5m_ periods. Match the exact period-ID format instead.
+  const { data, error } = await db.from('wingo_rounds').select('*')
+    .like('period', 'WG%').order('starts_at', { ascending: false }).limit(200);
 
   if (error) return res.status(400).json({ error: error.message });
 
   const now = Date.now();
+  const modePattern = mode === '1m'
+    ? /^WG\\d{12}$/
+    : new RegExp('^WG' + mode + '_');
+  const modeRows = (data || []).filter(round => modePattern.test(String(round.period)));
 
-  const rounds = (data || []).map(round => ({
+  const rounds = modeRows.slice(0, 30).map(round => ({
     period: round.period,
     startsAt: round.starts_at,
     endsAt: round.ends_at,
@@ -522,7 +525,11 @@ app.get('/api/wingo', auth, async (req, res) => {
   const current = rounds.find(round =>
     new Date(round.startsAt).getTime() <= now &&
     new Date(round.endsAt).getTime() > now
-  ) || rounds[0];
+  ) || null;
+
+  if (!current) {
+    return res.json({ current: null, rounds, myBets: [], bettingLocked: wingoBettingLocked });
+  }
 
   const { data: myBets, error: betsError } = await db
     .from('wingo_bets')
