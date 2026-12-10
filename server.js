@@ -152,7 +152,14 @@ function periodAt(ms, mode = '1m') {
   return mode === '1m' ? `WG${stamp.slice(0,12)}` : `WG${mode}_${stamp}`;
 }
 
+let lastWingoPeriodsEnsureAt = 0;
+let wingoPeriodsEnsurePromise = null;
+
 async function ensureWingoPeriods() {
+  if (wingoPeriodsEnsurePromise) return wingoPeriodsEnsurePromise;
+  if (Date.now() - lastWingoPeriodsEnsureAt < 5000) return;
+
+  wingoPeriodsEnsurePromise = (async () => {
   const now = Date.now();
   const rows = [];
   const modes = [
@@ -176,6 +183,12 @@ async function ensureWingoPeriods() {
     onConflict: 'period', ignoreDuplicates: true
   });
   if (error) console.error(error.message);
+  else lastWingoPeriodsEnsureAt = Date.now();
+  })().finally(() => {
+    wingoPeriodsEnsurePromise = null;
+  });
+
+  return wingoPeriodsEnsurePromise;
 }
 
 async function settleWingo() {
@@ -493,7 +506,8 @@ app.post('/api/admin/points/grant', auth, adminOnly, async (req, res) => {
 
 app.get('/api/wingo', auth, async (req, res) => {
   await ensureWingoPeriods();
-  await settleWingo();
+  // Do not make the period display wait for result settlement across every due round.
+  settleWingo().catch(error => console.error('Wingo background settlement failed:', error));
 
   const mode = ['30s', '1m', '3m', '5m'].includes(String(req.query.mode || '1m'))
     ? String(req.query.mode || '1m') : '1m';
