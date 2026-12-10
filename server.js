@@ -584,7 +584,7 @@ app.get('/api/admin/wingo/preview', auth, adminOnly, async (req, res) => {
     .select('period,starts_at,ends_at,result_number')
     .eq('completed', false)
     .eq('result_mode', 'scheduled')
-    .not('period', 'like', 'WG%_%')
+    .like('period', 'WG____________')
     .gt('starts_at', new Date().toISOString())
     .order('starts_at', { ascending: true })
     .limit(10);
@@ -605,7 +605,8 @@ app.post('/api/admin/wingo/schedule-preview', auth, adminOnly, async (req, res) 
     .from('wingo_rounds')
     .select('period,starts_at,ends_at,result_mode,result_number,completed')
     .eq('completed', false)
-    .not('period', 'like', 'WG%_%')
+    // Admin preview intentionally uses the original 1-minute Wingo rounds only.
+    .like('period', 'WG____________')
     .gt('starts_at', nowIso)
     .gt('ends_at', nowIso)
     .order('starts_at', { ascending: true })
@@ -619,24 +620,21 @@ app.post('/api/admin/wingo/schedule-preview', auth, adminOnly, async (req, res) 
   const existing = upcoming.filter(round =>
     round.result_mode === 'scheduled' && Number.isInteger(round.result_number)
   );
-  if (existing.length) {
-    return res.json({
-      rounds: existing.map(round => ({
-        period: round.period, startsAt: round.starts_at,
-        endsAt: round.ends_at, result: round.result_number
-      })),
-      message: 'Existing upcoming preview loaded.'
-    });
-  }
-
-  const count = crypto.randomInt(2, 4);
-  const shuffled = [...upcoming];
+  const candidates = upcoming.filter(round =>
+    round.result_mode === 'automatic' && round.result_number == null
+  );
+  const needed = Math.max(0, 2 - existing.length);
+  const count = Math.min(candidates.length, needed > 0 ? Math.max(needed, crypto.randomInt(2, 4) - existing.length) : 0);
+  const shuffled = [...candidates];
   for (let index = shuffled.length - 1; index > 0; index--) {
     const swap = crypto.randomInt(0, index + 1);
     [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
   }
 
-  const scheduled = [];
+  const scheduled = [...existing.map(round => ({
+    period: round.period, startsAt: round.starts_at,
+    endsAt: round.ends_at, result: round.result_number
+  }))];
   for (const round of shuffled.slice(0, count)) {
     const result = crypto.randomInt(0, 10);
     const { data: updated, error: updateError } = await db
@@ -658,7 +656,9 @@ app.post('/api/admin/wingo/schedule-preview', auth, adminOnly, async (req, res) 
 
   res.json({
     rounds: scheduled.sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)),
-    message: 'A random 2–3 of the next 10 demo-point rounds has been scheduled.'
+    message: scheduled.length
+      ? '2–3 upcoming 1-minute Wingo preview rounds are ready.'
+      : 'No eligible upcoming rounds could be scheduled. Try again shortly.'
   });
 });
 
