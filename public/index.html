@@ -121,6 +121,15 @@ label{font-size:12px;color:#c7c7d1}
 @keyframes wingoWinPop{from{transform:scale(.88);opacity:.25}to{transform:scale(1.06);opacity:1}}
 @keyframes wingoWinGlow{from{box-shadow:0 0 16px #12c77a55}to{box-shadow:0 0 34px #20d58b99}}
 
+.result-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:22px;background:#05050bdc;backdrop-filter:blur(7px)}
+.result-overlay.hidden{display:none}
+.result-popup{width:min(92vw,440px);min-height:260px;border-radius:26px;padding:32px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:3px solid #28d995;background:radial-gradient(circle at 50% 0%,#1b6547,#10251f 72%);box-shadow:0 0 45px #19d58a66;animation:resultPopupIn .35s cubic-bezier(.2,.9,.2,1.2)}
+.result-popup.loss{border-color:#ff596b;background:radial-gradient(circle at 50% 0%,#702b38,#28141b 72%);box-shadow:0 0 45px #ff435866}
+.result-emoji{font-size:64px;line-height:1.2;margin-bottom:12px}
+.result-title{font-size:clamp(32px,9vw,48px);font-weight:1000;letter-spacing:1px;color:#d9ffeb;text-shadow:0 3px 18px #1cdd91aa}
+.result-popup.loss .result-title{color:#ffe1e5;text-shadow:0 3px 18px #ff435899}
+.result-detail{font-size:20px;font-weight:800;margin-top:12px;line-height:1.5;color:#fff}
+@keyframes resultPopupIn{from{transform:scale(.72) translateY(20px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
 .toast{
  position:fixed;top:70px;left:50%;transform:translateX(-50%);
  background:#333;padding:11px 16px;border-radius:12px;
@@ -179,6 +188,13 @@ label{font-size:12px;color:#c7c7d1}
 <body>
 
 <div id="toast" class="toast"></div>
+<div id="resultOverlay" class="result-overlay hidden" role="status" aria-live="assertive">
+ <div id="resultPopup" class="result-popup">
+  <div id="resultEmoji" class="result-emoji">🏆</div>
+  <div id="resultTitle" class="result-title">YOU WON!</div>
+  <div id="resultDetail" class="result-detail"></div>
+ </div>
+</div>
 
 <header>
  <div class="logo">RAJA <b>GAME</b></div>
@@ -539,6 +555,23 @@ let wingoStakeMultiplier = 1;
 let lastWingoData = null;
 let wingoWinBannerTimer = null;
 let lastWingoWinBannerId = '';
+let resultPopupTimer = null;
+let lastWingoOutcomeId = '';
+let lastAviatorOutcomeKey = '';
+
+function showResultPopup(outcome, detail) {
+ const overlay = document.getElementById('resultOverlay');
+ const popup = document.getElementById('resultPopup');
+ if (!overlay || !popup) return;
+ const won = outcome === 'won';
+ popup.classList.toggle('loss', !won);
+ document.getElementById('resultEmoji').textContent = won ? '🏆🎉' : '💔';
+ document.getElementById('resultTitle').textContent = won ? 'YOU WON!' : 'YOU LOST';
+ document.getElementById('resultDetail').textContent = detail;
+ overlay.classList.remove('hidden');
+ clearTimeout(resultPopupTimer);
+ resultPopupTimer = setTimeout(() => overlay.classList.add('hidden'), 5600);
+}
 
 const api = async (path, method = 'GET', body = null) => {
  const response = await fetch('/api' + path, {
@@ -947,21 +980,24 @@ async function loadBetHistory() {
     <b>${bet.status === 'won' ? 'WON · +' + bet.payout : bet.status === 'lost' ? 'LOST' : 'PENDING'}</b>
    </div>
   `).join('') || '<p class="small">No previous bets yet.</p>';
-  const recentWin = (data.bets || []).find(bet =>
-   bet.status === 'won' &&
-   Date.now() - new Date(bet.settled_at || bet.created_at).getTime() < 15000
+  const recentOutcome = (data.bets || []).find(bet =>
+   ['won', 'lost'].includes(bet.status) &&
+   Date.now() - new Date(bet.settled_at || bet.created_at).getTime() < 20000
   );
   const banner = document.getElementById('wingoWinBanner');
-  if (banner && recentWin && recentWin.id !== lastWingoWinBannerId) {
-   lastWingoWinBannerId = recentWin.id;
-   clearTimeout(wingoWinBannerTimer);
-   const winRate = recentWin.bet_type === 'number' ? '9X' : '2X';
-   banner.innerHTML = '🎉 YOU WON ' + winRate + '<small>+' + Number(recentWin.payout).toLocaleString('en-IN') + ' POINTS</small>';
-   banner.style.display = 'block';
-   wingoWinBannerTimer = setTimeout(() => {
-    banner.style.display = 'none';
-    banner.textContent = '';
-   }, 5000);
+  if (recentOutcome && recentOutcome.id !== lastWingoOutcomeId) {
+   lastWingoOutcomeId = recentOutcome.id;
+   const won = recentOutcome.status === 'won';
+   showResultPopup(recentOutcome.status, won
+    ? '+' + Number(recentOutcome.payout).toLocaleString('en-IN') + ' POINTS · BET ' + Number(recentOutcome.amount).toLocaleString('en-IN')
+    : 'BET ' + Number(recentOutcome.amount).toLocaleString('en-IN') + ' POINTS · BETTER LUCK NEXT TIME');
+   if (banner && won) {
+    const winRate = recentOutcome.bet_type === 'number' ? '9X' : '2X';
+    banner.innerHTML = '🎉 YOU WON ' + winRate + '<small>+' + Number(recentOutcome.payout).toLocaleString('en-IN') + ' POINTS</small>';
+    banner.style.display = 'block';
+    clearTimeout(wingoWinBannerTimer);
+    wingoWinBannerTimer = setTimeout(() => { banner.style.display = 'none'; banner.textContent = ''; }, 5600);
+   }
   }
  } catch (error) {
   const target = document.getElementById('betHistory');
@@ -1285,12 +1321,19 @@ async function refreshAviator() {
   place.disabled = !!bet || round.status !== 'betting';
   place.textContent = bet ? 'Bet Placed' : round.status === 'betting' ? 'Place Bet' : 'Wait for Next Round';
   cash.disabled = !(bet && bet.status === 'pending' && round.status === 'flying');
-  if (bet && bet.status === 'won') {
+  if (bet && ['won', 'lost'].includes(bet.status)) {
    banner.style.display = 'block';
-   banner.innerHTML = 'YOU WON<small>+' + Number(bet.payout).toLocaleString('en-IN') + ' POINTS · ' + Number(bet.cashout_multiplier).toFixed(2) + 'x</small>';
-  } else if (bet && bet.status === 'lost') {
-   banner.style.display = 'block';
-   banner.innerHTML = 'BET LOST<small>Plane crashed before cash out</small>';
+   const won = bet.status === 'won';
+   banner.innerHTML = won
+    ? 'YOU WON<small>+' + Number(bet.payout).toLocaleString('en-IN') + ' POINTS · ' + Number(bet.cashout_multiplier).toFixed(2) + 'x</small>'
+    : 'BET LOST<small>Plane crashed before cash out</small>';
+   const outcomeKey = bet.id + ':' + bet.status;
+   if (outcomeKey !== lastAviatorOutcomeKey) {
+    lastAviatorOutcomeKey = outcomeKey;
+    showResultPopup(bet.status, won
+     ? '+' + Number(bet.payout).toLocaleString('en-IN') + ' POINTS · CASHED OUT AT ' + Number(bet.cashout_multiplier).toFixed(2) + 'X'
+     : 'BET ' + Number(bet.amount).toLocaleString('en-IN') + ' POINTS · PLANE CRASHED');
+   }
   } else if (!bet) {
    banner.style.display = 'none';
    banner.textContent = '';
