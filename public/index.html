@@ -410,6 +410,18 @@ label{font-size:12px;color:#c7c7d1}
   </div>
  </div>
 
+ <div id="adminStats" class="card hidden">
+  <div class="row between">
+   <h3>Admin · App Users</h3>
+   <button type="button" class="secondary" onclick="loadAdminStats()">Refresh</button>
+  </div>
+  <div class="grid">
+   <div><div class="small">Registered Members</div><div class="big" id="totalMembers">—</div></div>
+   <div><div class="small">All Accounts (incl. admin)</div><div class="big" id="totalAccounts">—</div></div>
+  </div>
+  <p class="small" id="adminStatsUpdated">Counts update automatically.</p>
+ </div>
+
  <div id="adminRequests" class="card hidden">
   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
    <h3>Admin · Pending Points Requests</h3>
@@ -694,7 +706,7 @@ async function openApp() {
   // This prevents an admin panel from remaining visible to the next user
   // on the same browser after the admin logs out.
   const isAdmin = me?.role === 'admin';
-  ['wingoLockPanel', 'wingoAdmin', 'adminRequests', 'adminGrant', 'adminUidLookup'].forEach(id => {
+  ['wingoLockPanel', 'wingoAdmin', 'adminStats', 'adminRequests', 'adminGrant', 'adminUidLookup'].forEach(id => {
    const panel = document.getElementById(id);
    if (panel) panel.classList.toggle('hidden', !isAdmin);
   });
@@ -703,14 +715,18 @@ async function openApp() {
   await loadBetHistory();
 
   if (me.role === 'admin') {
-   await loadRequests();
-   await loadWingoPreview();
+   await Promise.all([loadRequests(), loadWingoPreview(), loadAdminStats()]);
    clearInterval(window.adminRequestPollTimer);
    window.adminRequestPollTimer = setInterval(() => {
     if (me?.role === 'admin') loadRequests();
    }, 10000);
+   clearInterval(window.adminStatsPollTimer);
+   window.adminStatsPollTimer = setInterval(() => {
+    if (me?.role === 'admin') loadAdminStats();
+   }, 30000);
   } else {
    clearInterval(window.adminRequestPollTimer);
+   clearInterval(window.adminStatsPollTimer);
   }
  } catch (error) {
   logout();
@@ -735,6 +751,7 @@ function updateUser() {
 
 function logout() {
  clearInterval(window.adminRequestPollTimer);
+ clearInterval(window.adminStatsPollTimer);
  token = '';
  me = null;
  localStorage.removeItem('rg_token');
@@ -761,7 +778,7 @@ function showPage(id) {
  if (id === 'aviator') {
   clearInterval(aviatorPollInterval);
   refreshAviator();
-  aviatorPollInterval = setInterval(refreshAviator, 650);
+  aviatorPollInterval = setInterval(refreshAviator, 1000);
  } else {
   clearInterval(aviatorPollInterval);
   aviatorPollInterval = null;
@@ -1156,6 +1173,21 @@ async function loadPointWithdrawals() {
  }
 }
 
+async function loadAdminStats() {
+ try {
+  const data = await api('/admin/stats');
+  const members = document.getElementById('totalMembers');
+  const accounts = document.getElementById('totalAccounts');
+  const updated = document.getElementById('adminStatsUpdated');
+  if (members) members.textContent = Number(data.totalMembers || 0).toLocaleString('en-IN');
+  if (accounts) accounts.textContent = Number(data.totalAccounts || 0).toLocaleString('en-IN');
+  if (updated) updated.textContent = 'Updated: ' + new Date().toLocaleTimeString('en-IN');
+ } catch (error) {
+  const updated = document.getElementById('adminStatsUpdated');
+  if (updated) updated.textContent = 'Could not load user count: ' + error.message;
+ }
+}
+
 async function loadRequests() {
  try {
   const data = await api('/admin/point-requests');
@@ -1300,7 +1332,7 @@ async function loadTransactions() {
 /* AVIATOR — server-authoritative shared points game */
 
 async function refreshAviator() {
- if (aviatorRefreshBusy || !token || !document.getElementById('aviator').classList.contains('active')) return;
+ if (aviatorRefreshBusy || document.hidden || !token || !document.getElementById('aviator').classList.contains('active')) return;
  aviatorRefreshBusy = true;
  try {
   const data = await api('/aviator');
