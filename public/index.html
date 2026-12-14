@@ -1428,5 +1428,14 @@ if (token) {
 }
 </script>
 
+  <script>
+    // Save the app screen on this device so a sleeping Render service
+    // does not leave users staring at the platform wake-up page.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
