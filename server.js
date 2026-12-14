@@ -444,6 +444,25 @@ app.get('/api/withdrawals', auth, async (req, res) => {
   res.json({ withdrawals: data || [] });
 });
 
+/* ADMIN DASHBOARD STATS */
+app.get('/api/admin/stats', auth, adminOnly, async (req, res) => {
+  const [allUsers, members] = await Promise.all([
+    db.from('game_users').select('id', { count: 'exact', head: true }),
+    db.from('game_users').select('id', { count: 'exact', head: true }).eq('role', 'user')
+  ]);
+
+  if (allUsers.error || members.error) {
+    return res.status(400).json({ error: allUsers.error?.message || members.error?.message });
+  }
+
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    totalAccounts: allUsers.count || 0,
+    totalMembers: members.count || 0,
+    adminAccounts: (allUsers.count || 0) - (members.count || 0)
+  });
+});
+
 /* ADMIN USER LOOKUP */
 
 app.get('/api/admin/users/by-uid-suffix', auth, adminOnly, async (req, res) => {
